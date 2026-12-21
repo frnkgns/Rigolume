@@ -1,9 +1,8 @@
 'use strict';
 
-const path = require('path');
-const { runPowerShellFile, runElevated } = require('./elevate');
+const { runPowerShellFile, runElevated, helperScript } = require('./elevate');
 
-const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'device-manage.ps1');
+const SCRIPT = helperScript('device-manage.ps1');
 
 function normMac(value) {
   const hex = String(value || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();

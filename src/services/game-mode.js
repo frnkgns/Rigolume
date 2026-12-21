@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-const { runPowerShellFile, runElevated } = require('./elevate');
+const { runPowerShellFile, runElevated, helperScript } = require('./elevate');
 
 /**
  * Game Mode / Standard Mode switcher.
@@ -13,7 +13,7 @@ const { runPowerShellFile, runElevated } = require('./elevate');
  * helper is re-run elevated through a single UAC prompt when necessary.
  */
 
-const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'game-mode.ps1');
+const SCRIPT = helperScript('game-mode.ps1');
 
 let backupFile = null;
 let busy = false;

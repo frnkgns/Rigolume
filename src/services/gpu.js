@@ -1,7 +1,7 @@
 'use strict';
 
-const path = require('path');
 const { spawn } = require('child_process');
+const { helperScript } = require('./elevate');
 
 /**
  * GPU telemetry helper.
@@ -21,7 +21,7 @@ let paused = false;
 let intervalMs = 900;
 
 function scriptPath() {
-  return path.join(__dirname, '..', '..', 'scripts', 'gpu-counter.ps1');
+  return helperScript('gpu-counter.ps1');
 }
 
 function configure(options) {

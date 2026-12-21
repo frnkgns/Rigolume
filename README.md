@@ -58,6 +58,12 @@ Rigolume is a desktop app for people who want to know what their PC is doing —
       <sub><b>Overview</b> — live KPIs, top processes, and the Pulse Bar front and center</sub>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="assets/screenshots/RigolumeGameMode.png" alt="Game Mode confirmation dialog in Rigolume" width="900"><br>
+      <sub><b>Game Mode</b> — confirm before Rigolume snapshots your Windows settings and applies the gaming profile</sub>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -125,6 +131,10 @@ One click in the title bar switches your PC between every-day use and a gaming-t
 
 The title-bar pill always shows the current state — **Standard Mode**, **Game Mode: On**, or a live busy label while switching.
 
+<p align="center">
+  <img src="assets/screenshots/RigolumeGameMode.png" alt="Game Mode confirmation dialog" width="900">
+</p>
+
 ### Pulse Bar HUD
 
 A slim **860×86** borderless, transparent, always-on-top strip that sits above your taskbar and shows six live metrics — **CPU, MEM, GPU, DISK, NET, BAT** — each with a micro-sparkline and hover details. Open it from the title bar or the tray, drag it anywhere, and return to the main window with one button. The GPU helper pauses automatically when no Rigolume window is visible, so it costs nothing in the background.
@@ -159,7 +169,20 @@ The result is a UI that still feels live on a low-power laptop or aging desktop 
 
 ## Getting started
 
-**Requirements:** Windows 10 or Windows 11, Node.js 18+ (to install and run from source).
+### Install the Windows app (recommended)
+
+Download or build **`Rigolume-Setup-1.0.0.exe`** (64-bit Windows 10/11) and run it:
+
+- Per-user install — no administrator password needed just to install.
+- Choose the installation folder, then launch from the **Start Menu** or **Desktop** shortcut.
+- Everything needed is bundled, including the PowerShell helper scripts used by Displays, Devices, Game Mode, the GPU counter and Recycle Bin cleanup.
+- Uninstall any time from **Settings → Apps → Rigolume** (your settings and Game Mode backup stay in `%APPDATA%\Rigolume` unless removed manually).
+
+> **Note:** the installer is currently unsigned (no paid code-signing certificate is configured), so Windows SmartScreen may show a "Windows protected your PC" warning. Choose **More info → Run anyway** if you trust the source. Windows will still ask for administrator permission (UAC) only when an action needs it.
+
+Run from source:
+
+**Requirements:** Windows 10 or Windows 11, Node.js 18+.
 
 ```powershell
 npm install
@@ -176,12 +199,21 @@ npm run dev
 
 | Script | What it does |
 | --- | --- |
-| `npm start` | Launch Rigolume. |
+| `npm start` | Launch Rigolume from source. |
 | `npm run dev` | Launch with detached DevTools. |
 | `npm run check` | Static checks: `node --check` on every JS file, JSON validation, and HTML asset reference checks. |
+| `npm run dist` | Build the Windows NSIS installer into `dist\Rigolume-Setup-1.0.0.exe`. |
+| `npm run pack` | Build an unpacked app folder into `dist\win-unpacked\` (faster; useful for testing). |
 | `$env:RIGOLUME_SMOKE="1"; npm start` | End-to-end UI smoke test: visits all eight pages, exercises preferences and the Pulse Bar, verifies layout/content readiness, writes screenshots + `report.json` to `%TEMP%\rigolume-smoke`, exits `0` on pass. |
 
 > The smoke test never triggers cleanup, Bluetooth/printer removal, or Game Mode switches — those destructive or system-changing actions only run when you explicitly confirm them.
+
+### Packaging notes
+
+- Built with `electron-builder` (`package.json` → `"build"`). The app is packed into `resources/app.asar`; the five PowerShell helpers are unpacked to `resources/app.asar.unpacked\scripts\` so Windows PowerShell can execute them, and `helperScript()` in `src/services/elevate.js` resolves the right path in both development and packaged builds.
+- App and installer icons come from `assets/icon.ico` (generated from `assets/icon.png` by `scripts/make-ico.ps1`).
+- The installer is NSIS, per-user by default, lets the user choose the install directory, and creates Start Menu + Desktop shortcuts. Passing `/S` performs a silent install.
+- Code signing is intentionally skipped because no certificate is configured; add a certificate via electron-builder's `win.certificateFile` / environment variables for public distribution without SmartScreen warnings.
 
 ---
 
@@ -197,7 +229,7 @@ npm run dev
   - `game-mode.js` — reversible Game Mode/Standard Mode switching via `scripts/game-mode.ps1`.
   - `storage-clean.js` — cleanup catalog, async scan, safe deletion and Recycle Bin emptying.
   - `speedtest.js` — Cloudflare latency/download/upload speed test with progress and cancel support.
-  - `elevate.js` — runs bundled PowerShell helper scripts normally or elevated through a single UAC prompt.
+  - `elevate.js` — runs bundled PowerShell helper scripts normally or elevated through a single UAC prompt, and resolves packaged helper paths via `helperScript()`.
 - **`src/renderer/`** — framework-free UI:
   - `app.js` — navigation, page mount/show/hide/destroy lifecycle, live polling loop, Game Mode toggle, preferences, keyboard shortcuts, toasts.
   - `pages/*.js` — one module per page.
@@ -235,7 +267,8 @@ No analytics, no accounts, no telemetry. The only outbound requests are the late
 - **UAC prompts:** Game Mode changes, Bluetooth unpairing, printer removal and Recycle Bin emptying can require administrator rights depending on Windows configuration. Declining the prompt leaves your system unchanged.
 - **Cleanup safety:** files currently in use are skipped; browser history and saved passwords are never touched.
 - **Close to tray:** closing the main window hides Rigolume to the system tray. Use the tray menu's **Quit Rigolume** to exit completely.
-- **Icons** are generated by `scripts/make-icons.ps1` into `assets/icon.png` and `assets/tray.png`.
+- **Installer is unsigned:** Windows SmartScreen may warn the first time you run `Rigolume-Setup-1.0.0.exe`; choose **More info → Run anyway** if you downloaded it from a source you trust.
+- **Icons** are generated by `scripts/make-icons.ps1` into `assets/icon.png` and `assets/tray.png`; `scripts/make-ico.ps1` converts `assets/icon.png` into the multi-size `assets/icon.ico` used by the app and installer.
 
 ---
 
@@ -244,7 +277,7 @@ No analytics, no accounts, no telemetry. The only outbound requests are the late
 ```text
 Rigolume/
 ├─ assets/
-│  ├─ icon.png, tray.png
+│  ├─ icon.png, icon.ico, tray.png
 │  └─ screenshots/          README screenshots
 ├─ scripts/
 │  ├─ display-config.ps1    Windows display enumeration + layout apply
@@ -252,9 +285,11 @@ Rigolume/
 │  ├─ game-mode.ps1         Backup/apply/restore gaming profile
 │  ├─ recycle-bin.ps1       Recycle Bin info + empty via Windows shell
 │  ├─ gpu-counter.ps1       GPU performance-counter streamer
-│  ├─ make-icons.ps1        Icon generator
+│  ├─ make-icons.ps1        PNG icon generator
+│  ├─ make-ico.ps1          Multi-size .ico generator
 │  ├─ smoke.js              Automated UI smoke test
 │  └─ syntax-check.js       `npm run check`
+├─ dist/                    Installer output (`npm run dist`, gitignored)
 ├─ src/
 │  ├─ main.js               Electron main process
 │  ├─ preload.js            Context-isolated API bridge

@@ -10,7 +10,60 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "check": "node scripts/syntax-check.js"
+    "check": "node scripts/syntax-check.js",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win nsis",
+    "installer": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.rigolume.app",
+    "productName": "Rigolume",
+    "copyright": "Copyright © 2026 frnkg",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "scripts/display-config.ps1",
+      "scripts/device-manage.ps1",
+      "scripts/game-mode.ps1",
+      "scripts/gpu-counter.ps1",
+      "scripts/recycle-bin.ps1",
+      "assets/icon.png",
+      "assets/tray.png",
+      "LICENSE",
+      "README.md"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "scripts/*.ps1"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "Rigolume-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Rigolume",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    }
   },
   "keywords": [
     "system-monitor",
@@ -25,6 +78,7 @@
     "systeminformation": "^6.1.1"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   }
 }

@@ -65,6 +65,15 @@ function cleanup(file) {
   }
 }
 
+/** Resolves a bundled helper script, including inside an asar-packaged app. */
+function helperScript(name) {
+  const file = path.join(__dirname, '..', '..', 'scripts', name);
+  if (file.includes('app.asar')) {
+    return file.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+  }
+  return file;
+}
+
 /** Runs a PowerShell script file at the current privilege level and resolves its JSON result. */
 function runPowerShellFile(scriptPath, args = [], { timeoutMs = 90000 } = {}) {
   return new Promise((resolve) => {
@@ -205,6 +214,7 @@ module.exports = {
   parseJsonOutput,
   readJsonFile,
   cleanup,
+  helperScript,
   runPowerShellFile,
   runElevated
 };

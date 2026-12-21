@@ -1,11 +1,11 @@
 'use strict';
 
-const fs = require('fs');
 const path = require('path');
+const fs = require('fs');
 const { screen } = require('electron');
-const { runPowerShellFile, tempFile, cleanup } = require('./elevate');
+const { runPowerShellFile, tempFile, cleanup, helperScript } = require('./elevate');
 
-const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'display-config.ps1');
+const SCRIPT = helperScript('display-config.ps1');
 const ORIENTATION_DEG = { 0: 0, 1: 90, 2: 180, 3: 270 };
 
 function displayNumber(device, fallback) {

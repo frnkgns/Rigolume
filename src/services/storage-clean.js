@@ -4,7 +4,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
 const path = require('path');
-const { runPowerShellFile } = require('./elevate');
+const { runPowerShellFile, helperScript } = require('./elevate');
 
 /**
  * Storage cleanup service.
@@ -15,7 +15,7 @@ const { runPowerShellFile } = require('./elevate');
  * emptied through the Windows shell via scripts/recycle-bin.ps1.
  */
 
-const RECYCLE_SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'recycle-bin.ps1');
+const RECYCLE_SCRIPT = helperScript('recycle-bin.ps1');
 const SCAN_TTL = 30000;
 
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
