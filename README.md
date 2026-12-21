@@ -51,8 +51,8 @@ Rigolume is a desktop app for people who want to know what their PC is doing —
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="assets/screenshots/RigolumeWifi.png" alt="Network page with rates, latency and adapters"><br>
-      <sub><b>Network</b> — live rates, latency, internet speed test, adapters and Wi‑Fi</sub>
+      <img src="assets/screenshots/RigolumeNetwork.png" alt="Network page with Cloudflare internet speed test in progress"><br>
+      <sub><b>Network</b> — live rates, Cloudflare internet speed test, latency and adapter throughput</sub>
     </td>
     <td width="50%" align="center">
       <img src="assets/screenshots/RigolumeDashboard.png" alt="Overview dashboard with live KPIs and Pulse Bar preview"><br>
@@ -60,8 +60,12 @@ Rigolume is a desktop app for people who want to know what their PC is doing —
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="assets/screenshots/RigolumeGameMode.png" alt="Game Mode confirmation dialog in Rigolume" width="900"><br>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeWifi.png" alt="Network adapters and Wi-Fi link details"><br>
+      <sub><b>Wi‑Fi &amp; adapters</b> — network adapters, Wi‑Fi link details and connections</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeGameMode.png" alt="Game Mode confirmation dialog in Rigolume"><br>
       <sub><b>Game Mode</b> — confirm before Rigolume snapshots your Windows settings and applies the gaming profile</sub>
     </td>
   </tr>
@@ -119,7 +123,7 @@ Beyond live download/upload rates, session peaks, adapters, Wi‑Fi signal and o
 - Also includes quick latency checks against Cloudflare `1.1.1.1` and Google `8.8.8.8`.
 
 <p align="center">
-  <img src="assets/screenshots/RigolumeWifi.png" alt="Network page with speed test" width="900">
+  <img src="assets/screenshots/RigolumeNetwork.png" alt="Network page with Cloudflare internet speed test in progress" width="900">
 </p>
 
 ### Game Mode ↔ Standard Mode
