@@ -12,6 +12,7 @@ A fast, private command center for performance, displays, devices, storage, netw
   <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white">
   <img alt="No framework" src="https://img.shields.io/badge/renderer-vanilla%20JS-f7df1e?logo=javascript&logoColor=111">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-3ee6a8">
+  <a href="https://github.com/frnkgns/Rigolume/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/frnkgns/Rigolume?color=38d6ff"></a>
 </p>
 
 <p align="center">
@@ -171,7 +172,7 @@ The result is a UI that still feels live on a low-power laptop or aging desktop 
 
 ### Install the Windows app (recommended)
 
-Download or build **`Rigolume-Setup-1.0.0.exe`** (64-bit Windows 10/11) and run it:
+Download **[Rigolume-Setup-1.0.0.exe](https://github.com/frnkgns/Rigolume/releases/download/v1.0.0/Rigolume-Setup-1.0.0.exe)** (64-bit Windows 10/11) from the [latest release](https://github.com/frnkgns/Rigolume/releases/latest) or build it yourself, then run it:
 
 - Per-user install — no administrator password needed just to install.
 - Choose the installation folder, then launch from the **Start Menu** or **Desktop** shortcut.
