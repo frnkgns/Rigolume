@@ -145,7 +145,7 @@
         </div>
 
         <section class="grid cols-2">
-          <div class="card" id="dp-arr-card">
+          <div class="card span-2" id="dp-arr-card">
             <div class="card-head">
               <div>
                 <div class="card-title">${icon('monitor', 16)}<span>Desktop arrangement</span></div>
@@ -165,7 +165,7 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card span-2">
             <div class="card-head">
               <div>
                 <div class="card-title">${icon('gpu', 16)}<span>Graphics adapters</span></div>
@@ -281,18 +281,27 @@
         const minY = Math.min(...displays.map((d) => d.y));
         const maxX = Math.max(...displays.map((d) => d.x + d.width));
         const maxY = Math.max(...displays.map((d) => d.y + d.height));
-        const vw = Math.max(1, maxX - minX);
-        const vh = Math.max(1, maxY - minY);
-        const pad = 26;
+        const maxW = Math.max(...displays.map((d) => d.width));
+        const maxH = Math.max(...displays.map((d) => d.height));
+        // Reserve one display of drag space on every side so a screen can be
+        // moved above, below, or past another instead of being pinned to the
+        // edges of the fitted layout.
+        const roomX = maxW;
+        const roomY = maxH;
+        const boundsMinX = minX - roomX;
+        const boundsMinY = minY - roomY;
+        const vw = (maxX - minX) + roomX * 2;
+        const vh = (maxY - minY) + roomY * 2;
+        const pad = 18;
         const scale = Math.max(0.0001, Math.min((W - pad * 2) / vw, (H - pad * 2) / vh));
         const ox = (W - vw * scale) / 2;
         const oy = (H - vh * scale) / 2;
-        viewInfo = { W, H, scale, ox, oy, minX, minY, vw, vh };
+        viewInfo = { W, H, scale, ox, oy, minX: boundsMinX, minY: boundsMinY, vw, vh };
         const main = mainDevice();
         holder.innerHTML = displays.map((d, i) => {
           const color = COLORS[i % COLORS.length];
-          const left = ox + (d.x - minX) * scale;
-          const top = oy + (d.y - minY) * scale;
+          const left = ox + (d.x - boundsMinX) * scale;
+          const top = oy + (d.y - boundsMinY) * scale;
           const w = d.width * scale;
           const h = d.height * scale;
           const compact = h < 74 || w < 112;

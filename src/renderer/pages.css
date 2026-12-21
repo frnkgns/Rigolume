@@ -110,7 +110,7 @@
 /* ------------------------------------------------------------------ */
 
 .arrange {
-  position: relative; height: 252px; margin-top: 4px;
+  position: relative; height: clamp(380px, 46vh, 460px); margin-top: 4px;
   border-radius: 14px; border: 1px solid var(--line);
   background:
     radial-gradient(circle at 50% 45%, rgba(56, 214, 255, 0.055), transparent 62%),
