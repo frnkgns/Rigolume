@@ -20,6 +20,8 @@ A fast, private command center for performance, displays, devices, storage, netw
 
 Rigolume is a desktop app for people who want to know what their PC is doing — and to do something about it. It brings live telemetry, display arrangement, Bluetooth and printer management, confirmed storage cleanup, an internet speed test, Windows gaming optimizations, and a compact HUD into one dark, quick, keyboard-friendly window. No browser tab, no accounts, no cloud.
 
+**Why the name?** *Rigolume* is a blend of **rig** (your PC setup) and **-lume** (light, as in *illuminate*) — **light on your rig**. The app is built to show you what is happening inside your machine and give you the controls to act on it.
+
 ---
 
 ## Why Rigolume
