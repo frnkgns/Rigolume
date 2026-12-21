@@ -125,6 +125,7 @@
       let stateData = null;
       let layout = [];
       let baseline = [];
+      let primaryDevice = null;
       let graphics = null;
       let viewInfo = null;
       let drag = null;
@@ -149,7 +150,7 @@
             <div class="card-head">
               <div>
                 <div class="card-title">${icon('monitor', 16)}<span>Desktop arrangement</span></div>
-                <div class="card-sub" id="dp-arr-sub">Drag displays to match your desk — the screen at the top-left corner is the main display</div>
+                <div class="card-sub" id="dp-arr-sub">Drag displays to match your desk — use Make main to choose the main display</div>
               </div>
               <span class="chip chip-cyan" id="dp-arr-count">—</span>
             </div>
@@ -200,7 +201,9 @@
 
       function mainDevice() {
         const at = layout.filter((it) => it.x === 0 && it.y === 0);
-        return at.length === 1 ? at[0].device : null;
+        if (at.length === 1) return at[0].device;
+        if (primaryDevice && layout.some((it) => it.device === primaryDevice)) return primaryDevice;
+        return null;
       }
 
       function stagedDisplays() {
@@ -229,17 +232,11 @@
             }
           }
         }
-        const origin = layout.filter((it) => it.x === 0 && it.y === 0);
-        if (origin.length !== 1) {
-          return {
-            ok: false,
-            error: origin.length > 1
-              ? 'More than one display sits at (0, 0) — only one can be the main display.'
-              : 'No display sits at the top-left origin (0, 0) — use Make main on the screen you want as main.',
-            primary: null
-          };
+        const main = mainDevice();
+        if (!main) {
+          return { ok: false, error: 'Choose which display should be the main display.', primary: null };
         }
-        return { ok: true, error: '', primary: origin[0].device };
+        return { ok: true, error: '', primary: main };
       }
 
       function isDirty() {
@@ -255,6 +252,8 @@
         stateData = st;
         layout = st ? st.displays.map((d) => ({ device: d.device, x: d.x, y: d.y, width: d.width, height: d.height })) : [];
         baseline = layout.map((it) => ({ ...it }));
+        const fromState = st && st.primary ? st.primary : (st ? (st.displays.find((d) => d.primary) || {}).device || null : null);
+        primaryDevice = fromState && layout.some((it) => it.device === fromState) ? fromState : null;
       }
 
       /* ------------------------------------------------------------------ */
@@ -494,7 +493,7 @@
         }
         if (sub) {
           sub.textContent = editable()
-            ? 'Drag displays to match your desk — the screen at the top-left corner (0, 0) is the main display'
+            ? 'Drag displays to match your desk — use Make main to choose the main display'
             : 'Detected desktop layout as Windows sees it';
         }
         const canEdit = editable();
@@ -542,7 +541,8 @@
           cls += ' warn';
         } else if (dirty) {
           const main = displayByDevice(check.primary);
-          text = `Unsaved changes${main ? ` · ${main.label} will become the main display` : ''}. Apply to update Windows.`;
+          const staysMain = Boolean(stateData && stateData.primary === check.primary);
+          text = `Unsaved changes${main ? ` · ${main.label} ${staysMain ? 'stays' : 'will become'} the main display` : ''}. Apply to update Windows.`;
           cls += ' ok';
         } else {
           text = 'Drag a display to rearrange it, or use Make main below. Displays cannot overlap.';
@@ -736,14 +736,20 @@
         if (busyAction || loading) return;
         const check = validation();
         if (!editable() || !check.ok || !isDirty()) return;
-        const primaryDevice = check.primary;
+        const primary = check.primary;
+        const mainItem = layoutItem(primary);
+        // Windows requires the main display at (0, 0). Keep the chosen main
+        // display and shift the whole arrangement so it lands there, which
+        // lets the user drag any screen (including the main one) and apply.
+        const dx = mainItem ? mainItem.x : 0;
+        const dy = mainItem ? mainItem.y : 0;
         const payload = layout.map((it) => ({
           device: it.device,
-          x: it.x,
-          y: it.y,
+          x: it.x - dx,
+          y: it.y - dy,
           width: it.width,
           height: it.height,
-          primary: it.device === primaryDevice
+          primary: it.device === primary
         }));
         busyAction = 'apply';
         notice = { text: '', tone: '' };
@@ -762,12 +768,14 @@
             if (!nextState && stateData) {
               const nextDisplays = stateData.displays.map((d) => {
                 const it = layoutItem(d.device);
-                return it ? { ...d, x: it.x, y: it.y, primary: d.device === primaryDevice } : d;
+                return it
+                  ? { ...d, x: it.x - dx, y: it.y - dy, primary: d.device === primary }
+                  : d;
               });
-              nextState = { ...stateData, displays: nextDisplays, primary: primaryDevice };
+              nextState = { ...stateData, displays: nextDisplays, primary };
             }
             if (nextState) setLayoutFromState(nextState);
-            const main = displayByDevice(primaryDevice);
+            const main = displayByDevice(primary);
             ctx.toast(`Display layout applied — ${main ? main.label : 'new layout'} is now the main display`, 'ok');
             setNotice(`Layout applied — ${main ? main.label : 'the selected display'} is now the main display.`, 'ok', 5000);
           } else {
@@ -794,6 +802,7 @@
         if (noticeTimer) { clearTimeout(noticeTimer); noticeTimer = null; }
         notice = { text: '', tone: '' };
         layout = baseline.map((it) => ({ ...it }));
+        primaryDevice = stateData && stateData.primary ? stateData.primary : (baseline.find((it) => it.x === 0 && it.y === 0) || {}).device || null;
         stopDrag();
         renderAll();
       }
@@ -832,6 +841,7 @@
         const dx = item.x;
         const dy = item.y;
         layout = layout.map((it) => ({ ...it, x: it.x - dx, y: it.y - dy }));
+        primaryDevice = device;
         if (noticeTimer) { clearTimeout(noticeTimer); noticeTimer = null; }
         notice = { text: '', tone: '' };
         renderAll();
