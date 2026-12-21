@@ -1,0 +1,209 @@
+/* Rigolume Pulse Bar — transparent always-on-top HUD */
+:root {
+  --text: #eef4ff;
+  --muted: #8b9ab2;
+  --faint: #64728a;
+  --cyan: #38d6ff;
+  --violet: #9b7bff;
+  --green: #3ee6a8;
+  --rose: #ff5d7a;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bar {
+  -webkit-app-region: drag;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 6px;
+  bottom: 8px;
+  display: flex;
+  align-items: stretch;
+  padding: 0 9px 0 11px;
+  border-radius: 22px;
+  border: 1px solid rgba(132, 182, 248, 0.28);
+  background:
+    radial-gradient(120% 180% at 0% 0%, rgba(56, 214, 255, 0.14), transparent 46%),
+    radial-gradient(110% 180% at 100% 100%, rgba(155, 123, 255, 0.16), transparent 50%),
+    linear-gradient(180deg, rgba(17, 28, 47, 0.96), rgba(6, 10, 18, 0.98));
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 26px;
+  right: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 214, 255, 0.75), rgba(155, 123, 255, 0.75), transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.bar.offline {
+  border-color: rgba(255, 93, 122, 0.35);
+}
+
+/* brand */
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: 4px;
+}
+
+.logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #04101a;
+  background: linear-gradient(135deg, #35d4ff, #8b7cff);
+  box-shadow: 0 0 18px rgba(56, 214, 255, 0.45);
+  animation: logoGlow 3.6s ease-in-out infinite;
+}
+
+.logo .ico { display: block; }
+
+.brand::after {
+  content: '';
+  position: absolute;
+  left: 28px;
+  top: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green);
+  border: 2px solid #0a1322;
+  box-shadow: 0 0 8px rgba(62, 230, 168, 0.85);
+  transition: background 0.2s;
+}
+
+.bar.offline .brand::after {
+  background: var(--rose);
+  box-shadow: 0 0 8px rgba(255, 93, 122, 0.85);
+}
+
+/* metrics */
+.metrics {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  margin-left: 8px;
+}
+
+.m {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 11px;
+  border-left: 1px solid rgba(132, 168, 222, 0.14);
+}
+
+.m-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.m-k {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+  flex: none;
+}
+
+.m-v {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: #f1f7ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 14px rgba(120, 190, 255, 0.25);
+}
+
+.m-v.hot { color: #ff9eb0; text-shadow: 0 0 12px rgba(255, 93, 122, 0.4); }
+
+.m-spark {
+  display: block;
+  width: 100%;
+  height: 25px;
+}
+
+/* actions (interactive, not draggable) */
+.actions {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding-left: 8px;
+}
+
+.hud-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(132, 168, 222, 0.16);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s;
+}
+
+.hud-btn:hover {
+  background: rgba(56, 214, 255, 0.16);
+  border-color: rgba(56, 214, 255, 0.38);
+  color: #d6f5ff;
+}
+
+.hud-btn:active { transform: translateY(1px); }
+
+.hud-btn.hide:hover {
+  background: rgba(255, 93, 122, 0.16);
+  border-color: rgba(255, 93, 122, 0.4);
+  color: #ffc4cf;
+}
+
+@keyframes logoGlow {
+  0%, 100% { box-shadow: 0 0 14px rgba(56, 214, 255, 0.35); }
+  50% { box-shadow: 0 0 22px rgba(139, 124, 255, 0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

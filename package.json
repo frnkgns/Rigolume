@@ -1,0 +1,30 @@
+{
+  "name": "rigolume",
+  "productName": "Rigolume",
+  "version": "1.0.0",
+  "description": "Rigolume — a live command center for everything in and around your PC. Performance, displays, devices, storage, network, hardware and processes in one elegant desktop app.",
+  "main": "src/main.js",
+  "author": "frnkg",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "check": "node scripts/syntax-check.js"
+  },
+  "keywords": [
+    "system-monitor",
+    "windows",
+    "electron",
+    "performance",
+    "hardware",
+    "taskbar",
+    "hud"
+  ],
+  "dependencies": {
+    "systeminformation": "^6.1.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

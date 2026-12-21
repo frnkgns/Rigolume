@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Rigolume Pulse Bar</title>
+  <link rel="stylesheet" href="hud.css">
+</head>
+<body>
+  <div class="bar" id="bar" title="Rigolume Pulse Bar — drag to move">
+    <div class="brand">
+      <span class="logo" id="hud-logo" aria-hidden="true"></span>
+    </div>
+    <div class="metrics" id="metrics"></div>
+    <div class="actions">
+      <button class="hud-btn" id="open-main" type="button" title="Open Rigolume" aria-label="Open Rigolume"></button>
+      <button class="hud-btn hide" id="hide-bar" type="button" title="Hide Pulse Bar" aria-label="Hide Pulse Bar"></button>
+    </div>
+  </div>
+  <script src="util.js"></script>
+  <script src="hud.js"></script>
+</body>
+</html>

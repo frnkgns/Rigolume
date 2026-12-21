@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Rigolume</title>
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar" id="titlebar">
+      <div class="tb-brand">
+        <span class="tb-logo" data-ico="wave" data-ico-size="16"></span>
+        <span class="tb-name">Rigolume</span>
+        <span class="tb-sep"></span>
+        <span class="tb-page" id="tb-page">Overview</span>
+      </div>
+      <div class="tb-drag"></div>
+      <div class="tb-actions">
+        <button class="tb-pill" id="btn-hud" title="Switch to the always-on-top Pulse Bar">
+          <span data-ico="wave" data-ico-size="15"></span><span>Pulse Bar</span>
+        </button>
+        <button class="tb-icon" id="btn-prefs" title="Preferences">
+          <span data-ico="sliders" data-ico-size="17"></span>
+        </button>
+        <div class="tb-divider"></div>
+        <button class="tb-icon win" id="btn-min" title="Minimize" aria-label="Minimize">
+          <span data-ico="minimize" data-ico-size="15"></span>
+        </button>
+        <button class="tb-icon win" id="btn-max" title="Maximize" aria-label="Maximize">
+          <span data-ico="maximize" data-ico-size="14"></span>
+        </button>
+        <button class="tb-icon win close" id="btn-close" title="Close to tray" aria-label="Close to tray">
+          <span data-ico="close" data-ico-size="16"></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <nav class="nav" id="nav" aria-label="Sections">
+          <div class="side-label">Monitor</div>
+          <button class="nav-item" data-page="overview"><span class="nav-ico" data-ico="overview"></span><span class="nav-label">Overview</span><span class="nav-key">1</span></button>
+          <button class="nav-item" data-page="performance"><span class="nav-ico" data-ico="performance"></span><span class="nav-label">Performance</span><span class="nav-key">2</span></button>
+
+          <div class="side-label">Hardware</div>
+          <button class="nav-item" data-page="displays"><span class="nav-ico" data-ico="displays"></span><span class="nav-label">Displays</span><span class="nav-key">3</span></button>
+          <button class="nav-item" data-page="devices"><span class="nav-ico" data-ico="devices"></span><span class="nav-label">Devices</span><span class="nav-key">4</span></button>
+          <button class="nav-item" data-page="storage"><span class="nav-ico" data-ico="storage"></span><span class="nav-label">Storage</span><span class="nav-key">5</span></button>
+          <button class="nav-item" data-page="network"><span class="nav-ico" data-ico="network"></span><span class="nav-label">Network</span><span class="nav-key">6</span></button>
+          <button class="nav-item" data-page="system"><span class="nav-ico" data-ico="system"></span><span class="nav-label">System</span><span class="nav-key">7</span></button>
+
+          <div class="side-label">Activity</div>
+          <button class="nav-item" data-page="processes"><span class="nav-ico" data-ico="processes"></span><span class="nav-label">Processes</span><span class="nav-key">8</span></button>
+        </nav>
+
+        <div class="side-foot">
+          <div class="live-card" id="live-card" title="Live telemetry status">
+            <span class="live-dot" id="live-dot"></span>
+            <div class="live-copy">
+              <div class="live-title" id="live-title">Live telemetry</div>
+              <div class="live-sub" id="live-sub">Connecting…</div>
+            </div>
+          </div>
+          <div class="side-version"><span id="side-version">Rigolume</span><span id="side-refresh">1s</span></div>
+        </div>
+      </aside>
+
+      <main class="view" id="view"></main>
+    </div>
+  </div>
+
+  <div class="prefs" id="prefs" hidden>
+    <div class="prefs-head">
+      <div>
+        <div class="prefs-title">Preferences</div>
+        <div class="prefs-sub">Tune how Rigolume samples and sits on screen.</div>
+      </div>
+      <button class="tb-icon sm" id="prefs-close" title="Close" aria-label="Close preferences">
+        <span data-ico="close" data-ico-size="15"></span>
+      </button>
+    </div>
+    <div class="pref-row">
+      <div>
+        <div class="pref-name">Refresh rate</div>
+        <div class="pref-desc">How often live metrics update.</div>
+      </div>
+      <div class="seg" id="seg-refresh">
+        <button type="button" data-ms="1000">1s</button>
+        <button type="button" data-ms="2000">2s</button>
+        <button type="button" data-ms="5000">5s</button>
+      </div>
+    </div>
+    <div class="pref-row">
+      <div>
+        <div class="pref-name">Always on top</div>
+        <div class="pref-desc">Keep the main window above other apps.</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="pref-top"><span></span></label>
+    </div>
+    <div class="pref-row">
+      <div>
+        <div class="pref-name">Pulse Bar</div>
+        <div class="pref-desc">A slim always-on-top strip for your desktop.</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="pref-hud">Open</button>
+    </div>
+    <div class="pref-row">
+      <div>
+        <div class="pref-name">Export report</div>
+        <div class="pref-desc">Save a JSON snapshot of current telemetry.</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="pref-export">Export</button>
+    </div>
+    <div class="prefs-foot"><span id="prefs-version">Rigolume</span><span id="prefs-runtime"></span></div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="util.js"></script>
+  <script src="pages/overview.js"></script>
+  <script src="pages/performance.js"></script>
+  <script src="pages/displays.js"></script>
+  <script src="pages/devices.js"></script>
+  <script src="pages/storage.js"></script>
+  <script src="pages/network.js"></script>
+  <script src="pages/system.js"></script>
+  <script src="pages/processes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
