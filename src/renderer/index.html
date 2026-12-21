@@ -68,6 +68,10 @@
             </div>
           </div>
           <div class="side-version"><span id="side-version">Rigolume</span><span id="side-refresh">1s</span></div>
+          <button class="side-update" id="side-update" type="button" title="Check for updates">
+            <span class="side-update-ico" id="side-update-ico" data-ico="down" data-ico-size="13"></span>
+            <span class="side-update-label" id="side-update-label">Check for updates</span>
+          </button>
         </div>
       </aside>
 
@@ -116,6 +120,18 @@
         <div class="pref-desc">A slim always-on-top strip for your desktop.</div>
       </div>
       <button class="btn btn-ghost btn-sm" id="pref-hud">Open</button>
+    </div>
+    <div class="pref-row pref-update" id="pref-update-row">
+      <div class="pref-update-main">
+        <div class="pref-name">Rigolume updates</div>
+        <div class="pref-desc" id="pref-update-desc">Check GitHub Releases for a newer version.</div>
+        <div class="update-bar" id="pref-update-bar" hidden><span id="pref-update-fill"></span></div>
+        <button class="pref-link" id="pref-update-link" type="button" hidden>View release notes</button>
+      </div>
+      <div class="pref-update-actions">
+        <button class="btn btn-ghost btn-sm" id="pref-update-check" type="button">Check</button>
+        <button class="btn btn-primary btn-sm" id="pref-update-action" type="button" hidden>Download</button>
+      </div>
     </div>
     <div class="pref-row">
       <div>

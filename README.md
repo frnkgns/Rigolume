@@ -29,9 +29,10 @@ Rigolume is a desktop app for people who want to know what their PC is doing —
 
 - **Everything in one place.** Eight focused pages cover the whole machine: **Overview, Performance, Displays, Devices, Storage, Network, System, and Processes.**
 - **Actual controls, not just readouts.** Drag displays into place and choose the main screen, unpair Bluetooth devices, remove printers, run a real download/upload speed test, free up disk space, and flip between **Game Mode** and **Standard Mode**.
+- **Updates from inside the app.** Rigolume checks GitHub Releases when it starts — or on demand from Preferences — downloads the newer installer in the background, and restarts into it with one click. Nothing is downloaded or installed until you choose it.
 - **Reversible by design.** Game Mode snapshots every Windows setting it touches and restores the exact previous values — including values that did not exist before. Cleanup shows the precise list before anything is deleted.
 - **Made for real PCs — including modest ones.** A low-spec **Lite** profile is detected automatically and trims refresh rate, animations, effects, chart resolution, history depth, and helper cost while keeping the app responsive.
-- **Private by default.** All data stays on your PC. There is no telemetry, no sign-in, and no background service; the only network requests are the ones you explicitly start (latency and speed tests).
+- **Private by default.** All data stays on your PC. There is no telemetry, no sign-in, and no background service; the only network requests are update checks and downloads you choose, plus the latency and speed tests you start.
 - **Featherweight stack.** Electron + vanilla HTML/CSS/JavaScript. No frontend framework, no bundler, no build step.
 
 ---
@@ -176,11 +177,12 @@ The result is a UI that still feels live on a low-power laptop or aging desktop 
 
 ### Install the Windows app (recommended)
 
-Download **[Rigolume-Setup-1.0.0.exe](https://github.com/frnkgns/Rigolume/releases/download/v1.0.0/Rigolume-Setup-1.0.0.exe)** (64-bit Windows 10/11) from the [latest release](https://github.com/frnkgns/Rigolume/releases/latest) or build it yourself, then run it:
+Download **[Rigolume-Setup-1.0.1.exe](https://github.com/frnkgns/Rigolume/releases/download/v1.0.1/Rigolume-Setup-1.0.1.exe)** (64-bit Windows 10/11) from the [latest release](https://github.com/frnkgns/Rigolume/releases/latest) or build it yourself, then run it:
 
 - Per-user install — no administrator password needed just to install.
 - Choose the installation folder, then launch from the **Start Menu** or **Desktop** shortcut.
 - Everything needed is bundled, including the PowerShell helper scripts used by Displays, Devices, Game Mode, the GPU counter and Recycle Bin cleanup.
+- Once v1.0.1 or newer is installed, future versions can be installed from inside Rigolume: click **Check for updates** in the sidebar or **Preferences → Rigolume updates**, choose **Download**, then **Restart & install**.
 - Uninstall any time from **Settings → Apps → Rigolume** (your settings and Game Mode backup stay in `%APPDATA%\Rigolume` unless removed manually).
 
 > **Note:** the installer is currently unsigned (no paid code-signing certificate is configured), so Windows SmartScreen may show a "Windows protected your PC" warning. Choose **More info → Run anyway** if you trust the source. Windows will still ask for administrator permission (UAC) only when an action needs it.
@@ -207,7 +209,7 @@ npm run dev
 | `npm start` | Launch Rigolume from source. |
 | `npm run dev` | Launch with detached DevTools. |
 | `npm run check` | Static checks: `node --check` on every JS file, JSON validation, and HTML asset reference checks. |
-| `npm run dist` | Build the Windows NSIS installer into `dist\Rigolume-Setup-1.0.0.exe`. |
+| `npm run dist` | Build the Windows NSIS installer into `dist\Rigolume-Setup-1.0.1.exe` (plus `latest.yml` and the `.blockmap` used by in-app updates). |
 | `npm run pack` | Build an unpacked app folder into `dist\win-unpacked\` (faster; useful for testing). |
 | `$env:RIGOLUME_SMOKE="1"; npm start` | End-to-end UI smoke test: visits all eight pages, exercises preferences and the Pulse Bar, verifies layout/content readiness, writes screenshots + `report.json` to `%TEMP%\rigolume-smoke`, exits `0` on pass. |
 
@@ -216,8 +218,10 @@ npm run dev
 ### Packaging notes
 
 - Built with `electron-builder` (`package.json` → `"build"`). The app is packed into `resources/app.asar`; the five PowerShell helpers are unpacked to `resources/app.asar.unpacked\scripts\` so Windows PowerShell can execute them, and `helperScript()` in `src/services/elevate.js` resolves the right path in both development and packaged builds.
+- In-app updates use `electron-updater` with the GitHub Releases feed configured under `build.publish` (`frnkgns/Rigolume`). `electron-builder` writes `resources/app-update.yml` into the packaged app and generates `latest.yml` plus the installer's `.blockmap`.
+- Publishing a release: run `npm run dist` (it passes `--publish never`), then upload the installer, `.blockmap` and `latest.yml` to the GitHub release tagged `v<version>`. Keep the three assets together — existing installs read `latest.yml` to discover the new version and download the installer. The feed only works from v1.0.1 onward; older builds predate the updater and must install v1.0.1 manually once.
 - App and installer icons come from `assets/icon.ico` (generated from `assets/icon.png` by `scripts/make-ico.ps1`).
-- The installer is NSIS, per-user by default, lets the user choose the install directory, and creates Start Menu + Desktop shortcuts. Passing `/S` performs a silent install.
+- The installer is NSIS, per-user by default, lets the user choose the install directory, and creates Start Menu + Desktop shortcuts. Passing `/S` performs a silent install; the in-app updater uses that silent mode when you choose **Restart & install**.
 - Code signing is intentionally skipped because no certificate is configured; add a certificate via electron-builder's `win.certificateFile` / environment variables for public distribution without SmartScreen warnings.
 
 ---
@@ -234,6 +238,7 @@ npm run dev
   - `game-mode.js` — reversible Game Mode/Standard Mode switching via `scripts/game-mode.ps1`.
   - `storage-clean.js` — cleanup catalog, async scan, safe deletion and Recycle Bin emptying.
   - `speedtest.js` — Cloudflare latency/download/upload speed test with progress and cancel support.
+  - `updater.js` — GitHub Releases update check, background download and restart-to-install via `electron-updater`.
   - `elevate.js` — runs bundled PowerShell helper scripts normally or elevated through a single UAC prompt, and resolves packaged helper paths via `helperScript()`.
 - **`src/renderer/`** — framework-free UI:
   - `app.js` — navigation, page mount/show/hide/destroy lifecycle, live polling loop, Game Mode toggle, preferences, keyboard shortcuts, toasts.
@@ -260,7 +265,7 @@ Settings live locally in `%APPDATA%\Rigolume\settings.json`:
 
 `refreshMs` accepts `1000`, `2000`, or `5000`; the default is `2000` on the Lite profile and `1000` otherwise. A Game Mode backup (while enabled) is stored as `%APPDATA%\Rigolume\game-mode.json` and removed when Standard Mode is restored. All other data stays in memory or on demand.
 
-No analytics, no accounts, no telemetry. The only outbound requests are the latency and speed tests you start, which contact Cloudflare or the selected public resolver.
+No analytics, no accounts, no telemetry. The only outbound requests are the update check against GitHub Releases (on launch and when you click Check), downloading an update you choose to install, and the latency and speed tests you start, which contact Cloudflare or the selected public resolver.
 
 ---
 
@@ -272,7 +277,8 @@ No analytics, no accounts, no telemetry. The only outbound requests are the late
 - **UAC prompts:** Game Mode changes, Bluetooth unpairing, printer removal and Recycle Bin emptying can require administrator rights depending on Windows configuration. Declining the prompt leaves your system unchanged.
 - **Cleanup safety:** files currently in use are skipped; browser history and saved passwords are never touched.
 - **Close to tray:** closing the main window hides Rigolume to the system tray. Use the tray menu's **Quit Rigolume** to exit completely.
-- **Installer is unsigned:** Windows SmartScreen may warn the first time you run `Rigolume-Setup-1.0.0.exe`; choose **More info → Run anyway** if you downloaded it from a source you trust.
+- **Installer is unsigned:** Windows SmartScreen may warn the first time you run `Rigolume-Setup-1.0.1.exe`; choose **More info → Run anyway** if you downloaded it from a source you trust.
+- **In-app updates:** Rigolume checks for updates on startup (packaged builds only) and never downloads or installs without your say-so. The update feed only exists from v1.0.1 onward. Running from source disables installation because there is no installed build to replace.
 - **Icons** are generated by `scripts/make-icons.ps1` into `assets/icon.png` and `assets/tray.png`; `scripts/make-ico.ps1` converts `assets/icon.png` into the multi-size `assets/icon.ico` used by the app and installer.
 
 ---
@@ -299,10 +305,10 @@ Rigolume/
 │  ├─ main.js               Electron main process
 │  ├─ preload.js            Context-isolated API bridge
 │  ├─ services/             Telemetry, GPU, display, device, game-mode,
-│  │                        storage-clean, speedtest, elevate
+│  │                        storage-clean, speedtest, updater, elevate
 │  └─ renderer/
 │     ├─ index.html         Main window
-│     ├─ app.js             Bootstrap, live loop, Game Mode, preferences
+│     ├─ app.js             Bootstrap, live loop, Game Mode, preferences, updates
 │     ├─ util.js            Shared helpers + confirm dialog
 │     ├─ styles.css / pages.css
 │     ├─ hud.html/.js/.css  Pulse Bar

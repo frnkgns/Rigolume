@@ -21,6 +21,7 @@ const deviceManage = require('./services/device-manage');
 const speedTest = require('./services/speedtest');
 const storageClean = require('./services/storage-clean');
 const gameMode = require('./services/game-mode');
+const updater = require('./services/updater');
 
 const isDev = process.argv.includes('--dev');
 
@@ -409,6 +410,15 @@ function buildTrayMenu() {
       checked: Boolean(settings.alwaysOnTop),
       click: (item) => applySettings({ alwaysOnTop: Boolean(item.checked) })
     },
+    {
+      label: 'Check for updates…',
+      click: () => {
+        showMain();
+        setTimeout(() => {
+          updater.check().catch(() => {});
+        }, 120);
+      }
+    },
     { type: 'separator' },
     {
       label: 'Quit Rigolume',
@@ -531,6 +541,13 @@ function registerIpc() {
   }));
 
   ipcMain.handle('app:exportReport', exportReport);
+
+  /* in-app updates */
+  ipcMain.handle('update:status', () => updater.getStatus());
+  ipcMain.handle('update:check', () => updater.check());
+  ipcMain.handle('update:download', () => updater.download());
+  ipcMain.handle('update:install', () => updater.install());
+  ipcMain.handle('update:openRelease', () => updater.openRelease());
 
   ipcMain.handle('settings:get', () => ({ ...settings }));
   ipcMain.handle('settings:set', (_event, patch) => applySettings(patch));
@@ -683,6 +700,20 @@ if (!gotLock) {
     createMainWindow();
     createTray();
 
+    updater.init({
+      onStatus: (update) => {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (win.isDestroyed()) continue;
+          try {
+            win.webContents.send('update:status', update);
+          } catch (_) {
+            /* window is going away */
+          }
+        }
+      }
+    });
+    updater.start();
+
     app.on('activate', () => {
       if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
       showMain();
@@ -704,6 +735,7 @@ if (!gotLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     if (gpuSyncTimer) clearTimeout(gpuSyncTimer);
+    updater.stop();
     closeIdentifyWindows();
     try { speedTest.cancel(); } catch (_) { /* ignore */ }
     gpu.stop();

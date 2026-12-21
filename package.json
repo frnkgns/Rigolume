@@ -1,7 +1,7 @@
 {
   "name": "rigolume",
   "productName": "Rigolume",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Rigolume — a live command center for everything in and around your PC. Performance, displays, devices, storage, network, hardware and processes in one elegant desktop app.",
   "main": "src/main.js",
   "author": "frnkg",
@@ -12,8 +12,8 @@
     "dev": "electron . --dev",
     "check": "node scripts/syntax-check.js",
     "pack": "electron-builder --win --dir",
-    "dist": "electron-builder --win nsis",
-    "installer": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "installer": "electron-builder --win nsis --publish never"
   },
   "build": {
     "appId": "com.rigolume.app",
@@ -37,6 +37,13 @@
     "asar": true,
     "asarUnpack": [
       "scripts/*.ps1"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "frnkgns",
+        "repo": "Rigolume"
+      }
     ],
     "win": {
       "target": [
@@ -75,6 +82,7 @@
     "hud"
   ],
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "systeminformation": "^6.1.1"
   },
   "devDependencies": {

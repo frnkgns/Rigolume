@@ -25,6 +25,7 @@
     settings: { refreshMs: LOW_SPEC ? 2000 : 1000, alwaysOnTop: false },
     static: { overview: null, graphics: null },
     appInfo: null,
+    update: null,
     gameMode: { status: null, busy: false, loading: false, pending: null }
   };
   HISTORY_KEYS.forEach((key) => { state.history[key] = []; });
@@ -154,6 +155,205 @@
         ? `Auto-detected${hw ? ` (${hw})` : ''}. Lighter effects, slower background sampling and capped chart resolution keep Rigolume responsive on this PC.`
         : `Auto-detected${hw ? ` (${hw})` : ''}. Full visuals and fastest sampling.`;
     }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* In-app updates                                                      */
+  /* ------------------------------------------------------------------ */
+
+  let updateNotified = null;
+
+  function updateLabel(st) {
+    if (!st) return 'Check for updates';
+    switch (st.state) {
+      case 'checking': return 'Checking…';
+      case 'available': return st.latestVersion ? `Update v${st.latestVersion}` : 'Update available';
+      case 'downloading': return st.percent !== null && st.percent !== undefined ? `Downloading ${Math.round(st.percent)}%` : 'Downloading…';
+      case 'ready': return 'Restart to update';
+      case 'installing': return 'Restarting…';
+      case 'current': return 'Up to date';
+      case 'error': return 'Update check failed';
+      default: return 'Check for updates';
+    }
+  }
+
+  function updateIconName(st) {
+    if (!st) return 'down';
+    switch (st.state) {
+      case 'checking':
+      case 'downloading':
+      case 'installing': return 'refresh';
+      case 'available':
+      case 'ready': return 'down';
+      case 'current': return 'check';
+      case 'error': return 'alert';
+      default: return 'down';
+    }
+  }
+
+  function updateDescription(st) {
+    if (!st) return 'Check GitHub Releases for a newer version.';
+    const current = `v${st.currentVersion}`;
+    const latest = st.latestVersion ? `v${st.latestVersion}` : 'A newer version';
+    if (!st.enabled) {
+      return `Updates install from the Windows build. You're running ${current} from source.`;
+    }
+    switch (st.state) {
+      case 'checking': return 'Checking GitHub Releases…';
+      case 'available': return `${latest} is available. Download it in the background, then restart to install. You're on ${current}.`;
+      case 'downloading': {
+        const pct = st.percent !== null && st.percent !== undefined ? `${Math.round(st.percent)}%` : '…';
+        const size = st.total ? ` of ${R.fmtBytes(st.total, 1)}` : '';
+        const rate = st.bytesPerSecond ? ` · ${R.fmtBytes(st.bytesPerSecond, 1)}/s` : '';
+        return `Downloading ${latest} — ${pct}${size}${rate}.`;
+      }
+      case 'ready': return `${latest} is downloaded and ready. Restart Rigolume to install it.`;
+      case 'installing': return `Restarting to install ${latest}…`;
+      case 'current': return `You're up to date on ${current}.`;
+      case 'error': return `${st.error || 'The update check failed.'} You're on ${current}.`;
+      default: return `Check GitHub Releases for a newer version. You're on ${current}.`;
+    }
+  }
+
+  function renderUpdate() {
+    const st = state.update;
+    const stateName = st ? st.state : 'idle';
+    const busy = stateName === 'checking' || stateName === 'downloading' || stateName === 'installing';
+
+    const side = byId('side-update');
+    if (side) {
+      side.className = 'side-update';
+      if (busy) side.classList.add('busy');
+      if (stateName === 'available' || stateName === 'ready' || stateName === 'current' || stateName === 'error') {
+        side.classList.add(stateName);
+      }
+      side.disabled = stateName === 'installing';
+      side.title = updateDescription(st);
+      const label = byId('side-update-label');
+      if (label) label.textContent = updateLabel(st);
+      const ico = byId('side-update-ico');
+      if (ico) ico.innerHTML = R.icon(updateIconName(st), 13);
+    }
+
+    const desc = byId('pref-update-desc');
+    if (desc) desc.textContent = updateDescription(st);
+
+    const check = byId('pref-update-check');
+    if (check) {
+      const canCheck = Boolean(st && st.enabled) && !busy && stateName !== 'ready';
+      check.disabled = !canCheck;
+      check.textContent = stateName === 'checking' ? 'Checking…' : 'Check';
+      check.title = st && st.enabled ? 'Check GitHub Releases for a newer version' : 'Updates are available in the installed Windows build';
+    }
+
+    const action = byId('pref-update-action');
+    if (action) {
+      const show = stateName === 'available' || stateName === 'downloading' || stateName === 'ready' || stateName === 'installing';
+      action.hidden = !show;
+      action.disabled = stateName === 'downloading' || stateName === 'installing';
+      if (stateName === 'ready') {
+        action.textContent = 'Restart & install';
+        action.title = 'Close Rigolume, install the downloaded update and reopen it';
+      } else if (stateName === 'downloading') {
+        action.textContent = 'Downloading…';
+        action.title = 'The update is downloading in the background';
+      } else if (stateName === 'installing') {
+        action.textContent = 'Restarting…';
+        action.title = 'Rigolume is restarting to install the update';
+      } else {
+        action.textContent = 'Download';
+        action.title = 'Download the update in the background';
+      }
+    }
+
+    const bar = byId('pref-update-bar');
+    const fill = byId('pref-update-fill');
+    if (bar && fill) {
+      bar.hidden = stateName !== 'downloading';
+      const pct = st && Number.isFinite(Number(st.percent)) ? Math.max(0, Math.min(100, Number(st.percent))) : 0;
+      fill.style.width = `${pct}%`;
+    }
+
+    const link = byId('pref-update-link');
+    if (link) link.hidden = !(stateName === 'available' || stateName === 'ready');
+  }
+
+  function applyUpdateStatus(next) {
+    if (!next || typeof next !== 'object') return;
+    state.update = next;
+    renderUpdate();
+    if (next.state === 'available' && next.latestVersion && updateNotified !== next.latestVersion) {
+      updateNotified = next.latestVersion;
+      toast(`Rigolume v${next.latestVersion} is available — open Preferences to install it`, 'info');
+    }
+  }
+
+  async function checkForUpdates(manual) {
+    if (!api.update) return;
+    const current = state.update;
+    if (current && ['checking', 'downloading', 'installing', 'ready'].includes(current.state)) {
+      if (manual) openPrefs();
+      return;
+    }
+    try {
+      const res = await api.update.check();
+      if (res) applyUpdateStatus(res);
+      if (!manual || !res) return;
+      if (res.state === 'disabled') toast('Updates are only available in the installed Windows build', 'info');
+      else if (res.state === 'current') toast(`Rigolume is up to date — v${res.currentVersion}`, 'ok');
+      else if (res.state === 'error') toast(`Update check failed: ${res.error || 'unknown error'}`, 'err');
+    } catch (err) {
+      if (manual) toast(`Update check failed: ${String((err && err.message) || err)}`, 'err');
+    }
+  }
+
+  async function downloadUpdate() {
+    if (!api.update) return;
+    try {
+      const res = await api.update.download();
+      if (res) applyUpdateStatus(res);
+      if (res && res.state === 'ready') {
+        toast(`Rigolume v${res.latestVersion} downloaded — restart to install it`, 'ok');
+      } else if (res && res.state === 'error') {
+        toast(`Update download failed: ${res.error || 'unknown error'}`, 'err');
+      }
+    } catch (err) {
+      toast(`Update download failed: ${String((err && err.message) || err)}`, 'err');
+    }
+  }
+
+  async function installUpdate() {
+    const st = state.update;
+    if (!st || st.state !== 'ready') return;
+    const version = st.latestVersion ? `v${st.latestVersion}` : 'the update';
+    const ok = await R.confirmDialog({
+      title: 'Restart and install?',
+      body: `<p>Rigolume will close, install <b>${R.esc(version)}</b>, and reopen automatically.</p>
+             <p>Your settings and saved data stay exactly as they are.</p>`,
+      tone: 'primary',
+      icon: 'down',
+      confirmLabel: 'Restart & install',
+      confirmIcon: 'down',
+      cancelLabel: 'Later'
+    });
+    if (!ok || disposed) return;
+    try {
+      const res = await api.update.install();
+      if (res) applyUpdateStatus(res);
+      if (res && res.state === 'error') toast(`Could not install the update: ${res.error || 'unknown error'}`, 'err');
+      else toast('Restarting Rigolume to install the update…', 'info');
+    } catch (err) {
+      toast(`Could not install the update: ${String((err && err.message) || err)}`, 'err');
+    }
+  }
+
+  function openUpdateRelease() {
+    if (!api.update) return;
+    Promise.resolve(api.update.openRelease())
+      .then((res) => {
+        if (res && res.ok === false) toast(`Could not open the release page: ${res.error || 'unknown error'}`, 'err');
+      })
+      .catch((err) => toast(`Could not open the release page: ${String((err && err.message) || err)}`, 'err'));
   }
 
   /* ------------------------------------------------------------------ */
@@ -733,6 +933,24 @@
       closePrefs();
       exportReport();
     });
+    on('side-update', 'click', (event) => {
+      event.stopPropagation();
+      openPrefs();
+      const row = byId('pref-update-row');
+      if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+      const st = state.update;
+      if (!st || st.state === 'idle' || st.state === 'current' || st.state === 'error' || st.state === 'disabled') {
+        checkForUpdates(true);
+      }
+    });
+    on('pref-update-check', 'click', () => checkForUpdates(true));
+    on('pref-update-action', 'click', () => {
+      const st = state.update;
+      if (!st) return;
+      if (st.state === 'ready') installUpdate();
+      else if (st.state === 'available') downloadUpdate();
+    });
+    on('pref-update-link', 'click', openUpdateRelease);
 
     const seg = byId('seg-refresh');
     if (seg) {
@@ -812,6 +1030,7 @@
     syncPrefsUI();
     syncAbout();
     renderStatus();
+    renderUpdate();
     navigate('overview');
 
     const [infoRes, settingsRes, stateRes] = await Promise.allSettled([
@@ -825,6 +1044,12 @@
       setMaximized(Boolean(stateRes.value.maximized));
     }
     syncAbout();
+    if (api.update) {
+      if (api.update.onStatus) api.update.onStatus((next) => applyUpdateStatus(next));
+      Promise.resolve(api.update.status())
+        .then((st) => applyUpdateStatus(st))
+        .catch(() => {});
+    }
     liveStarted = true;
     tick();
     renderGameMode();

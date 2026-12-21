@@ -17,6 +17,14 @@ const api = {
     info: () => invoke('app:info'),
     exportReport: (payload) => invoke('app:exportReport', payload)
   },
+  update: {
+    status: () => invoke('update:status'),
+    check: () => invoke('update:check'),
+    download: () => invoke('update:download'),
+    install: () => invoke('update:install'),
+    openRelease: () => invoke('update:openRelease'),
+    onStatus: (callback) => subscribe('update:status', callback)
+  },
   settings: {
     get: () => invoke('settings:get'),
     set: (patch) => invoke('settings:set', patch),
