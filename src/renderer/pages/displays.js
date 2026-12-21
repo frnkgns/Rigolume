@@ -603,6 +603,53 @@
         return null;
       }
 
+      function clampPosition(x, y, width, height, v) {
+        const wCss = width * v.scale;
+        const hCss = height * v.scale;
+        const minNx = Math.ceil(v.minX + (2 - v.ox) / v.scale);
+        const maxNx = Math.floor(v.minX + (v.W - 2 - v.ox - wCss) / v.scale);
+        const minNy = Math.ceil(v.minY + (2 - v.oy) / v.scale);
+        const maxNy = Math.floor(v.minY + (v.H - 2 - v.oy - hCss) / v.scale);
+        return {
+          x: maxNx >= minNx ? Math.min(maxNx, Math.max(minNx, x)) : x,
+          y: maxNy >= minNy ? Math.min(maxNy, Math.max(minNy, y)) : y
+        };
+      }
+
+      // When a dragged display would overlap another, slide it to the nearest
+      // free side instead of rejecting the drop. Moving down past the middle of
+      // another screen lands underneath it, moving up lands above it, etc.
+      function resolveOverlap(device, nx, ny, width, height, v, others) {
+        const hit = overlapAt(device, nx, ny, width, height);
+        if (!hit) return { x: nx, y: ny, adjusted: false };
+        const dx = (nx + width / 2) - (hit.x + hit.width / 2);
+        const dy = (ny + height / 2) - (hit.y + hit.height / 2);
+        const sides = Math.abs(dy) >= Math.abs(dx)
+          ? (dy >= 0 ? ['below', 'above', 'left', 'right'] : ['above', 'below', 'left', 'right'])
+          : (dx >= 0 ? ['right', 'left', 'below', 'above'] : ['left', 'right', 'below', 'above']);
+        const xEdges = others.map((it) => ({ start: it.x, end: it.x + it.width }));
+        const yEdges = others.map((it) => ({ start: it.y, end: it.y + it.height }));
+        const candidates = [];
+        for (const side of sides) {
+          let cx = nx;
+          let cy = ny;
+          if (side === 'below') cy = hit.y + hit.height;
+          else if (side === 'above') cy = hit.y - height;
+          else if (side === 'right') cx = hit.x + hit.width;
+          else cx = hit.x - width;
+          const clamped = clampPosition(cx, cy, width, height, v);
+          const xSnap = snapEdge(clamped.x, width, xEdges);
+          const ySnap = snapEdge(clamped.y, height, yEdges);
+          candidates.push({ x: clampPosition(xSnap.value, clamped.y, width, height, v).x, y: clamped.y });
+          candidates.push({ x: clamped.x, y: clampPosition(clamped.x, ySnap.value, width, height, v).y });
+          candidates.push({ x: clamped.x, y: clamped.y });
+        }
+        for (const c of candidates) {
+          if (!overlapAt(device, c.x, c.y, width, height)) return { x: c.x, y: c.y, adjusted: true };
+        }
+        return { x: nx, y: ny, adjusted: false };
+      }
+
       function stopDrag() {
         if (!drag) return;
         const current = drag;
@@ -629,19 +676,18 @@
         const v = drag.view;
         let nx = Math.round(drag.origX + distX / v.scale);
         let ny = Math.round(drag.origY + distY / v.scale);
-        const wCss = drag.width * v.scale;
-        const hCss = drag.height * v.scale;
-        const minNx = Math.ceil(v.minX + (2 - v.ox) / v.scale);
-        const maxNx = Math.floor(v.minX + (v.W - 2 - v.ox - wCss) / v.scale);
-        const minNy = Math.ceil(v.minY + (2 - v.oy) / v.scale);
-        const maxNy = Math.floor(v.minY + (v.H - 2 - v.oy - hCss) / v.scale);
-        if (maxNx >= minNx) nx = Math.min(maxNx, Math.max(minNx, nx)); else nx = drag.origX;
-        if (maxNy >= minNy) ny = Math.min(maxNy, Math.max(minNy, ny)); else ny = drag.origY;
+        const clamped = clampPosition(nx, ny, drag.width, drag.height, v);
+        nx = clamped.x;
+        ny = clamped.y;
         const others = layout.filter((it) => it.device !== drag.device);
         const sx = snapEdge(nx, drag.width, others.map((it) => ({ start: it.x, end: it.x + it.width })));
         const sy = snapEdge(ny, drag.height, others.map((it) => ({ start: it.y, end: it.y + it.height })));
         nx = sx.value;
         ny = sy.value;
+        const resolved = resolveOverlap(drag.device, nx, ny, drag.width, drag.height, v, others);
+        nx = resolved.x;
+        ny = resolved.y;
+        const snapped = sx.snapped || sy.snapped || resolved.adjusted;
         const hit = overlapAt(drag.device, nx, ny, drag.width, drag.height);
         drag.currentX = nx;
         drag.currentY = ny;
@@ -654,7 +700,7 @@
           box.style.left = `${left.toFixed(1)}px`;
           box.style.top = `${top.toFixed(1)}px`;
           box.classList.toggle('invalid', drag.invalid);
-          box.classList.toggle('snapped', !drag.invalid && (sx.snapped || sy.snapped));
+          box.classList.toggle('snapped', !drag.invalid && snapped);
         }
         const statusEl = $('#dp-arr-status');
         if (statusEl) {
@@ -663,7 +709,7 @@
             statusEl.textContent = `Overlaps ${drag.hitLabel} — release to return to the last valid position.`;
             statusEl.className = 'arr-status warn';
           } else {
-            statusEl.textContent = `${label} → ${nx}, ${ny}${sx.snapped || sy.snapped ? ' · snapped to edge' : ''}`;
+            statusEl.textContent = `${label} → ${nx}, ${ny}${snapped ? ' · snapped to edge' : ''}`;
             statusEl.className = 'arr-status ok';
           }
         }
