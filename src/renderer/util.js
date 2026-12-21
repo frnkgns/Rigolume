@@ -133,7 +133,7 @@
     if (bytes === null || bytes === undefined || !Number.isFinite(n)) return '—';
     const abs = Math.abs(n);
     if (abs < 1024) return `${Math.round(n)} B`;
-    let i = -1;
+    let i = 0;
     let v = abs;
     do {
       v /= 1024;

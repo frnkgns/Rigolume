@@ -971,8 +971,12 @@
       if (!prefsOpen) return;
       const pop = byId('prefs');
       const btn = byId('btn-prefs');
-      if (pop && pop.contains(event.target)) return;
-      if (btn && btn.contains(event.target)) return;
+      /* Clicks inside a confirmation dialog (e.g. cancelling Restart & install)
+         must not dismiss Preferences underneath it. */
+      const target = event.target;
+      if (target && typeof target.closest === 'function' && target.closest('.modal-back')) return;
+      if (pop && pop.contains(target)) return;
+      if (btn && btn.contains(target)) return;
       closePrefs();
     });
 

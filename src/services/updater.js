@@ -121,6 +121,7 @@ function ensureUpdater() {
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.allowDowngrade = false;
+  autoUpdater.disableWebInstaller = true;
   /* electron-updater is chatty on stdout; keep only warnings and errors. */
   autoUpdater.logger = {
     info() {},
