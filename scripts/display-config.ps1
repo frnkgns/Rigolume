@@ -155,7 +155,13 @@ try {
       Write-Result @{ ok = $false; error = 'No layout configuration was provided.' }
       exit 0
     }
-    $cfg = @(Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $parsed = Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    # ConvertFrom-Json emits a JSON array as a single Object[] value, so wrapping
+    # it with @() would nest the whole layout inside one element. Flatten it.
+    $cfg = @()
+    if ($null -ne $parsed) {
+      if ($parsed -is [System.Array]) { $cfg = $parsed } else { $cfg = @($parsed) }
+    }
     if ($cfg.Count -eq 0) {
       Write-Result @{ ok = $false; error = 'The layout configuration is empty.' }
       exit 0
