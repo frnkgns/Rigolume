@@ -4,6 +4,8 @@
   const R = window.Rigo;
   const api = window.rigolume;
   const { icon, fmtPct, fmtRate, fmtBytesShort, fmtBytes, clamp } = R;
+  const LOW_SPEC = Boolean(api.env && api.env.lowSpec);
+  if (LOW_SPEC) document.documentElement.classList.add('low-spec');
 
   const MAX_POINTS = 60;
 
@@ -171,17 +173,19 @@
   /* Polling                                                            */
   /* ---------------------------------------------------------------- */
 
-  let refreshMs = 1000;
+  let refreshMs = LOW_SPEC ? 2000 : 1000;
   let timer = null;
   let inFlight = false;
 
   function schedule() {
     clearTimeout(timer);
+    timer = null;
+    if (document.hidden) return;
     timer = setTimeout(poll, Math.max(500, refreshMs));
   }
 
   async function poll() {
-    if (inFlight) return;
+    if (inFlight || document.hidden) return;
     inFlight = true;
     try {
       const live = await api.sys.live();
@@ -222,6 +226,18 @@
     } catch (_) { /* defaults */ }
     poll();
   })();
+
+  /* The HUD is hidden while the main window is on screen — stop polling until
+     it is shown again so the Pulse Bar costs nothing in the background. */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      clearTimeout(timer);
+      timer = null;
+      return;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(poll, 120);
+  });
 
   /* Redraw sparklines if the HUD is moved to a display with a different scale factor. */
   window.addEventListener('resize', () => drawSparks());

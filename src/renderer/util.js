@@ -35,6 +35,94 @@
   };
 
   /* ---------------------------------------------------------------- */
+  /* Confirmation dialog                                               */
+  /* ---------------------------------------------------------------- */
+
+  let activeDialog = null;
+
+  /**
+   * Promise-based confirmation modal. `body` is trusted HTML (escape any
+   * user-supplied text with R.esc before passing it in). Resolves true when
+   * confirmed, false on Cancel / Escape / backdrop click.
+   */
+  R.confirmDialog = function confirmDialog(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    return new Promise((resolve) => {
+      if (activeDialog) {
+        try { activeDialog.finish(false); } catch (_) { /* ignore */ }
+      }
+      const tone = o.tone === 'danger' ? 'danger' : o.tone === 'primary' ? 'primary' : 'default';
+      const body = o.body ? String(o.body) : '';
+      const iconName = o.icon || (tone === 'danger' ? 'alert' : 'check');
+      const confirmIcon = o.confirmIcon || (tone === 'danger' ? 'trash' : 'check');
+      const confirmLabel = String(o.confirmLabel || 'Confirm');
+      const cancelLabel = String(o.cancelLabel || 'Cancel');
+
+      const back = document.createElement('div');
+      back.className = 'modal-back confirm-back';
+      back.innerHTML = `
+        <div class="modal confirm-modal tone-${tone}" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+          <div class="modal-ico tone-${tone}">${R.icon(iconName, 20)}</div>
+          <div class="modal-title" id="confirm-title">${R.esc(o.title || 'Are you sure?')}</div>
+          ${body ? `<div class="modal-text confirm-body">${body}</div>` : ''}
+          <div class="modal-actions">
+            <button class="btn btn-ghost" type="button" data-confirm="cancel">${R.esc(cancelLabel)}</button>
+            <button class="btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}" type="button" data-confirm="ok">${R.icon(confirmIcon, 15)}<span>${R.esc(confirmLabel)}</span></button>
+          </div>
+        </div>`;
+
+      const prevFocus = document.activeElement;
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        document.removeEventListener('keydown', onKey, true);
+        back.remove();
+        if (activeDialog && activeDialog.back === back) activeDialog = null;
+        try {
+          if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+        } catch (_) { /* ignore */ }
+        resolve(Boolean(value));
+      };
+      activeDialog = { back, finish };
+
+      const okBtn = back.querySelector('[data-confirm="ok"]');
+      const cancelBtn = back.querySelector('[data-confirm="cancel"]');
+      if (cancelBtn) cancelBtn.addEventListener('click', () => finish(false));
+      if (okBtn) okBtn.addEventListener('click', () => finish(true));
+      back.addEventListener('mousedown', (event) => {
+        if (event.target === back) finish(false);
+      });
+
+      function onKey(event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(false);
+          return;
+        }
+        if (event.key === 'Tab') {
+          const items = Array.from(back.querySelectorAll('button:not([disabled])'));
+          if (!items.length) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          const idx = items.indexOf(document.activeElement);
+          if (event.shiftKey) {
+            if (idx <= 0) { event.preventDefault(); last.focus(); }
+          } else if (idx === -1 || idx === items.length - 1) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      }
+
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(back);
+      if (cancelBtn) cancelBtn.focus();
+    });
+  };
+
+  /* ---------------------------------------------------------------- */
   /* Formatting                                                        */
   /* ---------------------------------------------------------------- */
 
@@ -281,7 +369,8 @@
       const h = Math.round(rect.height);
       if (w < 2 || h < 2) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const lowSpec = document.documentElement.classList.contains('low-spec');
+      const dpr = Math.min(window.devicePixelRatio || 1, lowSpec ? 1 : 2.5);
       const pw = Math.round(w * dpr);
       const ph = Math.round(h * dpr);
       if (canvas.width !== pw || canvas.height !== ph) {

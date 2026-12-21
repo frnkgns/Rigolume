@@ -1,6 +1,9 @@
 # Rigolume GPU telemetry helper.
-# Streams one compact JSON line every ~1.5s with GPU engine utilization
+# Streams one compact JSON line every IntervalMs (default ~0.9s; the app asks
+# for a slower interval on low-spec PCs) with GPU engine utilization
 # and adapter memory usage from Windows performance counters.
+param([int]$IntervalMs = 900)
+if ($IntervalMs -lt 300) { $IntervalMs = 300 }
 $ErrorActionPreference = 'SilentlyContinue'
 while ($true) {
   $items = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine
@@ -34,5 +37,5 @@ while ($true) {
   }
   [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
-  Start-Sleep -Milliseconds 700
+  Start-Sleep -Milliseconds $IntervalMs
 }

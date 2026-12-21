@@ -184,7 +184,9 @@
         if (date) date.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
       }
       tickClock();
-      clockTimer = setInterval(tickClock, 1000);
+      clockTimer = setInterval(() => {
+        if (visible && !document.hidden) tickClock();
+      }, 1000);
 
       /* ---------------- static data ---------------- */
 
@@ -472,8 +474,8 @@
         show() {
           visible = true;
           tickClock();
-          loadProcs();
-          if (!procTimer) procTimer = setInterval(() => { if (visible) loadProcs(); }, 5000);
+          if (!document.hidden) loadProcs();
+          if (!procTimer) procTimer = setInterval(() => { if (visible && !document.hidden) loadProcs(); }, 5000);
         },
         hide() {
           visible = false;

@@ -1,113 +1,276 @@
-# Rigolume
+<p align="center">
+  <img src="assets/icon.png" alt="Rigolume icon" width="88" height="88">
+</p>
 
-**Rigolume** is a live command center for your Windows PC. It brings real-time performance, displays, devices, storage, network, hardware details and processes together in one dark, fast desktop app — plus a slim always-on-top **Pulse Bar** HUD that sits above your taskbar.
+<h1 align="center">Rigolume</h1>
 
-Built with Electron and plain HTML/CSS/JavaScript. No frontend framework, no bundler, no build step.
+<p align="center"><strong>Your Windows PC, finally in focus.</strong><br>
+A fast, private command center for performance, displays, devices, storage, network, and everything in between — with a slim always-on-top Pulse Bar that follows you across the desktop.</p>
 
-## Highlights
+<p align="center">
+  <img alt="Windows 10 / 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white">
+  <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white">
+  <img alt="No framework" src="https://img.shields.io/badge/renderer-vanilla%20JS-f7df1e?logo=javascript&logoColor=111">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-3ee6a8">
+</p>
 
-- **Live telemetry** — CPU, memory, GPU, disk activity, network throughput and battery, refreshed continuously.
-- **Pulse Bar HUD** — an 860×86 borderless, transparent, always-on-top strip with six live metrics. Toggle it from the title bar or the tray menu.
-- **Eight pages**
-  - **Overview** — headline KPIs, hardware snapshot, top processes, jump links.
-  - **Performance** — CPU cores, memory breakdown, GPU counters, disk charts and history windows.
-  - **Displays** — connected monitors, resolutions, refresh rates and scaling.
-  - **Devices** — GPUs, audio, USB, Bluetooth and other peripherals.
-  - **Storage** — volumes, disk layout and live read/write activity.
-  - **Network** — adapters, default route, live rates and connections.
-  - **System** — hardware/BIOS/baseboard details, OS info and battery health.
-  - **Processes** — searchable, sortable process list with CPU/memory usage and a kill action.
-- **Frameless window** with custom title bar, tray icon and hide-to-tray on close.
-- **Preferences** — refresh interval (1s / 2s / 5s) and main-window always-on-top, persisted to `settings.json`.
-- **Keyboard navigation** — `Ctrl+1` … `Ctrl+8` switch pages; preferences popover, toasts and JSON report export.
+<p align="center">
+  <img src="assets/screenshots/RigolumeDashboard.png" alt="Rigolume Overview dashboard" width="900">
+</p>
 
-## Requirements
+Rigolume is a desktop app for people who want to know what their PC is doing — and to do something about it. It brings live telemetry, display arrangement, Bluetooth and printer management, confirmed storage cleanup, an internet speed test, Windows gaming optimizations, and a compact HUD into one dark, quick, keyboard-friendly window. No browser tab, no accounts, no cloud.
 
-- Windows 10 or Windows 11
-- Node.js 18 or newer (only needed to install and run from source)
+---
 
-## Getting Started
+## Why Rigolume
+
+- **Everything in one place.** Eight focused pages cover the whole machine: **Overview, Performance, Displays, Devices, Storage, Network, System, and Processes.**
+- **Actual controls, not just readouts.** Drag displays into place and choose the main screen, unpair Bluetooth devices, remove printers, run a real download/upload speed test, free up disk space, and flip between **Game Mode** and **Standard Mode**.
+- **Reversible by design.** Game Mode snapshots every Windows setting it touches and restores the exact previous values — including values that did not exist before. Cleanup shows the precise list before anything is deleted.
+- **Made for real PCs — including modest ones.** A low-spec **Lite** profile is detected automatically and trims refresh rate, animations, effects, chart resolution, history depth, and helper cost while keeping the app responsive.
+- **Private by default.** All data stays on your PC. There is no telemetry, no sign-in, and no background service; the only network requests are the ones you explicitly start (latency and speed tests).
+- **Featherweight stack.** Electron + vanilla HTML/CSS/JavaScript. No frontend framework, no bundler, no build step.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeDisplay.png" alt="Displays page with desktop arrangement"><br>
+      <sub><b>Displays</b> — arrange monitors, pick the main screen, see panels and adapters</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeStorage.png" alt="Storage page with volumes, throughput and cleanup"><br>
+      <sub><b>Storage</b> — volumes, live disk throughput, and confirmed cleanup</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeWifi.png" alt="Network page with rates, latency and adapters"><br>
+      <sub><b>Network</b> — live rates, latency, internet speed test, adapters and Wi‑Fi</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/RigolumeDashboard.png" alt="Overview dashboard with live KPIs and Pulse Bar preview"><br>
+      <sub><b>Overview</b> — live KPIs, top processes, and the Pulse Bar front and center</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## What's inside
+
+### Live telemetry that shows up instantly
+
+The first frame is usable straight away: CPU and memory are sampled natively in Node, then GPU counters, disk activity, network throughput, battery and temperatures join the snapshot in the background with honest "warming up" hints instead of false "no hardware" messages.
+
+- **Overview** — headline KPIs, machine snapshot, top processes and quick jumps.
+- **Performance** — per-core CPU load, memory breakdown, GPU counters, disk charts and history windows.
+- **Pulse Bar preview** — launch the HUD without leaving the dashboard.
+
+### Displays you can actually arrange
+
+The **Displays** page is an interactive desktop layout editor:
+
+- Drag displays to match your desk; boxes snap to edges and refuse to overlap.
+- **Make main** moves the chosen screen to the `(0, 0)` origin and marks it as the main display.
+- **Identify** flashes numbered labels on every physical screen for a few seconds.
+- **Apply layout** commits the arrangement to Windows in one step; **Reset** discards unsaved changes.
+- Resolution, refresh rate, scaling, rotation, color depth, panel details and graphics adapters are shown alongside the layout.
+
+<p align="center">
+  <img src="assets/screenshots/RigolumeDisplay.png" alt="Display arrangement editor" width="900">
+</p>
+
+> Layout editing uses Windows' native display APIs through a bundled helper and falls back to read-only detection if unavailable.
+
+### Devices — including removal
+
+The **Devices** page lists USB peripherals, Bluetooth devices, Wi‑Fi link details, audio endpoints and installed printers. Bluetooth entries include the real hardware address, so every paired device can be **unpaired** from Windows (not merely forgotten in the app), and printers can be **removed** from the print queue list — each behind a confirmation dialog.
+
+### Storage — free space with eyes open
+
+The **Storage** page combines volume capacity, physical disk health and live read/write throughput with a **Free up space** card:
+
+- Scans seven safe cleanup categories with live progress: **Recycle Bin**, **Temporary files**, **Browser caches** (Chrome, Edge, Brave, Chromium, Vivaldi, Opera, Firefox, Windows Internet cache), **Developer package caches** (npm, pip, Yarn, pnpm, Electron), **Crash dumps & error reports**, **Explorer thumbnail/icon cache**, and **Rigolume's own app cache**.
+- Shows exactly what will be removed — category, size, file count and resolved locations — before anything happens.
+- The Recycle Bin is emptied **permanently**, so its confirmation carries an explicit warning and the button lists the exact total to free.
+- Locked or in-use files are skipped safely; symlinks/junctions are never traversed; nothing outside the selected categories is touched.
+- Cleanup runs in the background with per-category progress and automatically retires the cleaned figures.
+
+### Network — real speed test built in
+
+Beyond live download/upload rates, session peaks, adapters, Wi‑Fi signal and open connections, the **Network** page includes a full **internet speed test** powered by Cloudflare's public endpoints:
+
+- Measures **latency**, **jitter**, **download** and **upload** throughput.
+- Live progress bar with phase-by-phase status, running values and data counters.
+- Runs in the background, so you can cancel mid-test or switch pages and come back to the result.
+- Also includes quick latency checks against Cloudflare `1.1.1.1` and Google `8.8.8.8`.
+
+<p align="center">
+  <img src="assets/screenshots/RigolumeWifi.png" alt="Network page with speed test" width="900">
+</p>
+
+### Game Mode ↔ Standard Mode
+
+One click in the title bar switches your PC between every-day use and a gaming-tuned profile:
+
+- **Game Mode** saves the exact current value (or absence) of every Windows setting it changes into a local backup, then applies the gaming profile: Windows Game Mode and Game Bar tuning, Game DVR/capture off, lower timer/scheduling overhead, games CPU/GPU/IO priority and MMCSS scheduling tweaks, hardware-accelerated GPU scheduling, foreground CPU scheduling, power throttling, mouse acceleration off, and the high-performance power plan where available.
+- **Standard Mode** restores every backed-up value byte-for-byte, including deleting values that did not exist before, and removes the backup.
+- Every switch is confirmed first; Windows will ask for administrator permission (UAC) only when a change needs it. If you cancel the UAC prompt, nothing changes.
+
+The title-bar pill always shows the current state — **Standard Mode**, **Game Mode: On**, or a live busy label while switching.
+
+### Pulse Bar HUD
+
+A slim **860×86** borderless, transparent, always-on-top strip that sits above your taskbar and shows six live metrics — **CPU, MEM, GPU, DISK, NET, BAT** — each with a micro-sparkline and hover details. Open it from the title bar or the tray, drag it anywhere, and return to the main window with one button. The GPU helper pauses automatically when no Rigolume window is visible, so it costs nothing in the background.
+
+### System & Processes
+
+- **System** — OS and machine details, BIOS/baseboard, memory modules, battery health and capacity.
+- **Processes** — searchable, sortable process table with CPU, memory, PID and a kill action.
+
+### Keyboard-friendly & tray-native
+
+- `Ctrl+1` … `Ctrl+8` switch pages instantly.
+- Close to the tray; use the tray menu to reopen Rigolume, show/hide the Pulse Bar, toggle always-on-top, or quit.
+- Preferences popover: refresh interval (**1 s / 2 s / 5 s**) and main-window **Always on top**.
+- Export a JSON report of the current view; toast notifications confirm every action.
+
+---
+
+## Low-spec? Rigolume adapts.
+
+On machines with **4 logical cores or fewer** or **8 GB of RAM or less**, Rigolume automatically enables its **Lite profile** (shown in Preferences):
+
+- Default refresh interval becomes **2 s** instead of 1 s.
+- CSS animations, backdrop blur, glow effects and heavy shadows are removed or simplified.
+- Charts cap device pixel ratio at 1 and keep a shorter history window (60 points instead of 90).
+- The GPU helper samples more slowly (1600 ms vs 900 ms) and pauses entirely when no window is visible.
+- Cached PowerShell/WMI telemetry lives 1.6× longer and the initial warm-up is staggered to avoid starving Chromium.
+
+The result is a UI that still feels live on a low-power laptop or aging desktop without saturating the CPU. Machines above the threshold get the full profile.
+
+---
+
+## Getting started
+
+**Requirements:** Windows 10 or Windows 11, Node.js 18+ (to install and run from source).
 
 ```powershell
 npm install
 npm start
 ```
 
-Development mode opens detached DevTools:
+Launch with DevTools open:
 
 ```powershell
 npm run dev
 ```
 
-## Scripts
+### Scripts
 
 | Script | What it does |
 | --- | --- |
 | `npm start` | Launch Rigolume. |
-| `npm run dev` | Launch with DevTools open. |
-| `npm run check` | Static check: `node --check` on every project JS file, JSON validation, and HTML asset reference checks. |
-| `npm run check` + `$env:RIGOLUME_SMOKE="1"; npm start` | Full UI smoke test: visits all eight pages, exercises preferences and the Pulse Bar, writes screenshots + `report.json` to `%TEMP%\rigolume-smoke`, exits `0` on pass. |
+| `npm run dev` | Launch with detached DevTools. |
+| `npm run check` | Static checks: `node --check` on every JS file, JSON validation, and HTML asset reference checks. |
+| `$env:RIGOLUME_SMOKE="1"; npm start` | End-to-end UI smoke test: visits all eight pages, exercises preferences and the Pulse Bar, verifies layout/content readiness, writes screenshots + `report.json` to `%TEMP%\rigolume-smoke`, exits `0` on pass. |
 
-## How It Works
+> The smoke test never triggers cleanup, Bluetooth/printer removal, or Game Mode switches — those destructive or system-changing actions only run when you explicitly confirm them.
 
-- **`src/main.js`** — Electron main process: frameless main window, Pulse Bar HUD window, tray menu, settings persistence, IPC handlers and graceful shutdown.
-- **`src/preload.js`** — context-isolated bridge (`window.rigolume`) exposing only the IPC APIs the renderer needs. `nodeIntegration` stays off.
-- **`src/services/system.js`** — cached telemetry layer built on `systeminformation`:
-  - CPU and memory for the live snapshot come directly from Node's `os` module, so the first frame is instant.
-  - Slower sources (GPU counters, network stats, disks, battery, temperatures, filesystem sizes) load in the background and join the snapshot as they arrive. `pending` flags let the UI show "Measuring network…" instead of a false "no hardware" message.
-  - Static data (hardware, OS, devices, processes) is cached with a stale-while-error cache and shared across pages.
-- **`src/services/gpu.js` + `scripts/gpu-counter.ps1`** — Windows has no reliable Node API for GPU engine utilization, so a persistent PowerShell helper reads the `GPU Engine` / `GPU Adapter Memory` performance counters and streams JSON lines to the app (with backoff on failure).
-- **`src/renderer/`** — vanilla renderer:
-  - `app.js` handles navigation, page mount/show/hide/destroy lifecycle, the live loop, settings sync, the preferences popover and toasts.
-  - `pages/*.js` implement the eight views; `util.js` holds shared formatting, icons, sparklines and chart helpers.
-  - `hud.html` / `hud.js` / `hud.css` implement the Pulse Bar window.
+---
 
-## Settings & Data
+## How it works
 
-Settings are stored at `%APPDATA%\Rigolume\settings.json` (Electron `userData`):
+- **`src/main.js`** — Electron main process: frameless main window, Pulse Bar HUD window, tray, settings persistence, low-spec detection, display identify overlays, and IPC handlers.
+- **`src/preload.js`** — context-isolated bridge exposing only the APIs the renderer needs as `window.rigolume` (shared renderer helpers live on `window.Rigo`). `contextIsolation: true`, `nodeIntegration: false`, sandboxed preload, strict CSP with no inline scripts.
+- **`src/services/`** — main-process services shared by all windows:
+  - `system.js` — cached telemetry built on `systeminformation` plus native `os` sampling for instant CPU/memory.
+  - `gpu.js` — manages a persistent PowerShell helper that streams Windows GPU performance counters as JSON lines.
+  - `display-config.js` — Windows display enumeration and layout apply via `scripts/display-config.ps1`.
+  - `device-manage.js` — Bluetooth unpairing and printer removal via `scripts/device-manage.ps1`.
+  - `game-mode.js` — reversible Game Mode/Standard Mode switching via `scripts/game-mode.ps1`.
+  - `storage-clean.js` — cleanup catalog, async scan, safe deletion and Recycle Bin emptying.
+  - `speedtest.js` — Cloudflare latency/download/upload speed test with progress and cancel support.
+  - `elevate.js` — runs bundled PowerShell helper scripts normally or elevated through a single UAC prompt.
+- **`src/renderer/`** — framework-free UI:
+  - `app.js` — navigation, page mount/show/hide/destroy lifecycle, live polling loop, Game Mode toggle, preferences, keyboard shortcuts, toasts.
+  - `pages/*.js` — one module per page.
+  - `util.js` — shared formatting, icon set, chart/sparkline helpers and the promise-based confirmation dialog.
+  - `styles.css` / `pages.css` — dark theme, shared components, page styles and the `html.low-spec` overrides.
+  - `hud.html` / `hud.js` / `hud.css` — the Pulse Bar window.
+  - `identify.html` / `identify.js` / `identify.css` — full-screen numbered display labels.
+
+The renderer calls only the narrow preload API; every privileged action runs in the main process and reports structured `{ ok, … }` results back over IPC. File cleanup and speed tests stream progress events so the UI stays responsive.
+
+---
+
+## Settings & data
+
+Settings live locally in `%APPDATA%\Rigolume\settings.json`:
 
 ```json
 {
-  "refreshMs": 1000,
+  "refreshMs": 2000,
   "alwaysOnTop": false
 }
 ```
 
-No telemetry is sent anywhere. All data stays on the machine.
+`refreshMs` accepts `1000`, `2000`, or `5000`; the default is `2000` on the Lite profile and `1000` otherwise. A Game Mode backup (while enabled) is stored as `%APPDATA%\Rigolume\game-mode.json` and removed when Standard Mode is restored. All other data stays in memory or on demand.
 
-## Notes
+No analytics, no accounts, no telemetry. The only outbound requests are the latency and speed tests you start, which contact Cloudflare or the selected public resolver.
 
-- **First launch warm-up**: Windows PowerShell + WMI performance providers are cold on first use, so slower sources (GPU, network, battery, temperature, filesystem) can take a few seconds to appear on the very first run. CPU and memory are available immediately; later launches are faster.
-- **GPU metrics** are read through Windows performance counters (`GPU Engine`, `GPU Adapter Memory`). Integrated GPUs may expose shared memory but no dedicated VRAM, so the app reports shared memory.
-- **Close to tray**: closing the window hides it to the system tray. Use the tray menu's **Quit Rigolume** to exit completely.
-- **Icons** are generated with `scripts/make-icons.ps1` into `assets/icon.png` and `assets/tray.png`.
+---
 
-## Project Layout
+## Notes & limitations
+
+- **First launch warm-up:** Windows PowerShell and WMI performance providers are cold at first, so GPU, network, battery, temperature and filesystem sources can take a few seconds to appear on the very first run. CPU and memory are available immediately; later launches are fast.
+- **GPU metrics** are read through Windows performance counters; integrated GPUs may report shared memory instead of dedicated VRAM.
+- **Display arrangement** requires the bundled Windows helper; if Windows rejects a layout or the helper is unavailable, Rigolume falls back to read-only detection.
+- **UAC prompts:** Game Mode changes, Bluetooth unpairing, printer removal and Recycle Bin emptying can require administrator rights depending on Windows configuration. Declining the prompt leaves your system unchanged.
+- **Cleanup safety:** files currently in use are skipped; browser history and saved passwords are never touched.
+- **Close to tray:** closing the main window hides Rigolume to the system tray. Use the tray menu's **Quit Rigolume** to exit completely.
+- **Icons** are generated by `scripts/make-icons.ps1` into `assets/icon.png` and `assets/tray.png`.
+
+---
+
+## Project layout
 
 ```text
 Rigolume/
-├─ assets/                  app + tray icons
+├─ assets/
+│  ├─ icon.png, tray.png
+│  └─ screenshots/          README screenshots
 ├─ scripts/
-│  ├─ gpu-counter.ps1       GPU performance-counter helper
-│  ├─ make-icons.ps1        icon generator
-│  ├─ smoke.js              automated UI smoke test
+│  ├─ display-config.ps1    Windows display enumeration + layout apply
+│  ├─ device-manage.ps1     Bluetooth unpair + printer removal helper
+│  ├─ game-mode.ps1         Backup/apply/restore gaming profile
+│  ├─ recycle-bin.ps1       Recycle Bin info + empty via Windows shell
+│  ├─ gpu-counter.ps1       GPU performance-counter streamer
+│  ├─ make-icons.ps1        Icon generator
+│  ├─ smoke.js              Automated UI smoke test
 │  └─ syntax-check.js       `npm run check`
 ├─ src/
 │  ├─ main.js               Electron main process
-│  ├─ preload.js            context-isolated API bridge
-│  ├─ services/
-│  │  ├─ gpu.js             GPU helper manager
-│  │  └─ system.js          cached telemetry service
+│  ├─ preload.js            Context-isolated API bridge
+│  ├─ services/             Telemetry, GPU, display, device, game-mode,
+│  │                        storage-clean, speedtest, elevate
 │  └─ renderer/
-│     ├─ index.html         main window
-│     ├─ app.js             renderer bootstrap + live loop
-│     ├─ hud.html/.js/.css  Pulse Bar HUD
+│     ├─ index.html         Main window
+│     ├─ app.js             Bootstrap, live loop, Game Mode, preferences
+│     ├─ util.js            Shared helpers + confirm dialog
 │     ├─ styles.css / pages.css
-│     ├─ util.js            shared helpers
-│     └─ pages/             eight page modules
+│     ├─ hud.html/.js/.css  Pulse Bar
+│     ├─ identify.html/.js/.css
+│     └─ pages/             Eight page modules
 ├─ package.json
 └─ LICENSE
 ```
+
+---
 
 ## License
 

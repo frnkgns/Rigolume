@@ -4,7 +4,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
+function subscribe(channel, callback) {
+  const listener = (_event, value) => callback(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 const api = {
+  /* Synchronous machine profile (read before first paint). */
+  env: ipcRenderer.sendSync('env:get'),
   app: {
     info: () => invoke('app:info'),
     exportReport: (payload) => invoke('app:exportReport', payload)
@@ -43,6 +51,31 @@ const api = {
     killProcess: (pid) => invoke('sys:killProcess', pid),
     latency: (host) => invoke('sys:latency', host),
     displays: () => invoke('displays:screen')
+  },
+  displays: {
+    state: (force) => invoke('displays:state', Boolean(force)),
+    apply: (layout) => invoke('displays:apply', layout),
+    identify: () => invoke('displays:identify'),
+    closeIdentify: () => ipcRenderer.send('displays:identifyClose')
+  },
+  devices: {
+    removeBluetooth: (payload) => invoke('devices:removeBluetooth', payload),
+    removePrinter: (name) => invoke('devices:removePrinter', name)
+  },
+  speedtest: {
+    start: () => invoke('speedtest:start'),
+    cancel: () => invoke('speedtest:cancel'),
+    onProgress: (callback) => subscribe('speedtest:progress', callback)
+  },
+  storageClean: {
+    catalog: () => invoke('storageClean:catalog'),
+    scan: (options) => invoke('storageClean:scan', options || {}),
+    run: (ids) => invoke('storageClean:run', ids),
+    onProgress: (callback) => subscribe('storageClean:progress', callback)
+  },
+  gameMode: {
+    status: (force) => invoke('gameMode:status', Boolean(force)),
+    set: (enabled) => invoke('gameMode:set', Boolean(enabled))
   }
 };
 

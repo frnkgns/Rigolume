@@ -17,13 +17,45 @@ let latest = null;
 let backoffUntil = 0;
 let stopping = false;
 let failedAt = 0;
+let paused = false;
+let intervalMs = 900;
 
 function scriptPath() {
   return path.join(__dirname, '..', '..', 'scripts', 'gpu-counter.ps1');
 }
 
+function configure(options) {
+  if (!options || typeof options !== 'object') return;
+  const next = Number(options.intervalMs);
+  if (Number.isFinite(next) && next >= 400 && next <= 10000) intervalMs = Math.round(next);
+}
+
+/** Temporarily stop the helper when no Rigolume window is visible. */
+function pause() {
+  paused = true;
+  if (child) {
+    const proc = child;
+    child = null;
+    try {
+      proc.kill();
+    } catch (_) {
+      /* ignore */
+    }
+  }
+}
+
+function resume() {
+  if (!paused) {
+    if (!child) start();
+    return;
+  }
+  paused = false;
+  backoffUntil = 0;
+  if (!child) start();
+}
+
 function start() {
-  if (process.platform !== 'win32' || stopping || child) return;
+  if (process.platform !== 'win32' || stopping || paused || child) return;
   if (Date.now() < backoffUntil) return;
 
   let proc;
@@ -38,7 +70,9 @@ function start() {
         '-WindowStyle',
         'Hidden',
         '-File',
-        scriptPath()
+        scriptPath(),
+        '-IntervalMs',
+        String(intervalMs)
       ],
       { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
     );
@@ -79,13 +113,13 @@ function start() {
 
   proc.on('error', () => {
     if (child === proc) child = null;
-    backoffUntil = Date.now() + 15000;
+    if (!stopping && !paused) backoffUntil = Date.now() + 15000;
     failedAt = Date.now();
   });
 
   proc.on('exit', () => {
     if (child === proc) child = null;
-    if (!stopping) {
+    if (!stopping && !paused) {
       backoffUntil = Date.now() + 4000;
       if (!latest) failedAt = Date.now();
     }
@@ -102,7 +136,7 @@ function status() {
 }
 
 function getState() {
-  if (process.platform !== 'win32') return null;
+  if (process.platform !== 'win32' || paused) return null;
 
   if (!child && (!latest || Date.now() - latest.receivedAt > 6000)) {
     start();
@@ -138,4 +172,4 @@ function stop() {
   }
 }
 
-module.exports = { start, getState, status, stop };
+module.exports = { start, getState, status, stop, configure, pause, resume };

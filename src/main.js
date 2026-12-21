@@ -12,19 +12,34 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const sys = require('./services/system');
 const gpu = require('./services/gpu');
+const displayConfig = require('./services/display-config');
+const deviceManage = require('./services/device-manage');
+const speedTest = require('./services/speedtest');
+const storageClean = require('./services/storage-clean');
+const gameMode = require('./services/game-mode');
 
 const isDev = process.argv.includes('--dev');
+
+/* Low-spec profile: 4 logical cores or less, or 8 GB RAM or less. */
+const CORES = os.cpus().length;
+const MEM_BYTES = os.totalmem();
+const LOW_SPEC = CORES <= 4 || MEM_BYTES <= 8 * 1024 ** 3;
+const PROFILE = LOW_SPEC ? 'lite' : 'full';
 
 let mainWindow = null;
 let hudWindow = null;
 let tray = null;
 let isQuitting = false;
+let identifyWindows = [];
+let identifyCloseTimer = null;
+let gpuSyncTimer = null;
 
 let settings = {
-  refreshMs: 1000,
+  refreshMs: LOW_SPEC ? 2000 : 1000,
   alwaysOnTop: false
 };
 
@@ -112,6 +127,7 @@ function createMainWindow() {
   mainWindow.once('ready-to-show', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.show();
+    syncGpuDemand();
     if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
     /* Warm the PowerShell telemetry pool only after the window is up: the cold
        PowerShell start is CPU-heavy on slower machines and must not delay the
@@ -123,6 +139,10 @@ function createMainWindow() {
         /* warm-up is best-effort */
       }
     });
+  });
+
+  ['show', 'hide', 'minimize', 'restore', 'focus', 'blur', 'closed'].forEach((evt) => {
+    mainWindow.on(evt, () => scheduleGpuSync());
   });
 
   mainWindow.on('maximize', () => {
@@ -138,10 +158,12 @@ function createMainWindow() {
       mainWindow.hide();
       updateTrayMenu();
     }
+    scheduleGpuSync();
   });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    scheduleGpuSync();
   });
 
   return mainWindow;
@@ -199,6 +221,11 @@ function createHudWindow() {
     if (!hudWindow || hudWindow.isDestroyed()) return;
     hudWindow.showInactive();
     updateTrayMenu();
+    syncGpuDemand();
+  });
+
+  ['show', 'hide', 'closed'].forEach((evt) => {
+    hudWindow.on(evt, () => scheduleGpuSync());
   });
 
   hudWindow.on('close', (event) => {
@@ -206,12 +233,14 @@ function createHudWindow() {
       event.preventDefault();
       hudWindow.hide();
       updateTrayMenu();
+      scheduleGpuSync();
     }
   });
 
   hudWindow.on('closed', () => {
     hudWindow = null;
     updateTrayMenu();
+    scheduleGpuSync();
   });
 
   return hudWindow;
@@ -250,6 +279,112 @@ function toggleHud() {
   } else {
     openHud();
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* GPU helper demand                                                   */
+/* ------------------------------------------------------------------ */
+
+function anyWindowVisible() {
+  const mainUp = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  const hudUp = Boolean(hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible());
+  return mainUp || hudUp;
+}
+
+function syncGpuDemand() {
+  gpuSyncTimer = null;
+  if (isQuitting) return;
+  if (anyWindowVisible()) gpu.resume();
+  else gpu.pause();
+}
+
+function scheduleGpuSync() {
+  if (gpuSyncTimer) clearTimeout(gpuSyncTimer);
+  gpuSyncTimer = setTimeout(syncGpuDemand, 120);
+}
+
+/* ------------------------------------------------------------------ */
+/* Display identify overlays                                           */
+/* ------------------------------------------------------------------ */
+
+function closeIdentifyWindows() {
+  if (identifyCloseTimer) {
+    clearTimeout(identifyCloseTimer);
+    identifyCloseTimer = null;
+  }
+  const list = identifyWindows;
+  identifyWindows = [];
+  for (const win of list) {
+    try {
+      if (win && !win.isDestroyed()) win.destroy();
+    } catch (_) {
+      /* ignore */
+    }
+  }
+}
+
+function openIdentifyWindows(state) {
+  closeIdentifyWindows();
+  const displays = (state && Array.isArray(state.displays) && state.displays) || [];
+  const targets = displays.filter((d) => d && d.electronBounds && d.electronBounds.width > 0 && d.electronBounds.height > 0);
+  if (!targets.length) return { ok: false, error: 'No active displays to identify.' };
+
+  for (const d of targets) {
+    const b = d.electronBounds;
+    let win;
+    try {
+      win = new BrowserWindow({
+        x: Math.round(b.x),
+        y: Math.round(b.y),
+        width: Math.max(1, Math.round(b.width)),
+        height: Math.max(1, Math.round(b.height)),
+        show: false,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        focusable: false,
+        alwaysOnTop: true,
+        hasShadow: false,
+        title: 'Rigolume Identify Display',
+        webPreferences: {
+          preload: preloadPath(),
+          contextIsolation: true,
+          nodeIntegration: false,
+          spellcheck: false
+        }
+      });
+    } catch (_) {
+      continue;
+    }
+    identifyWindows.push(win);
+    try {
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.setIgnoreMouseEvents(true);
+    } catch (_) {
+      /* ignore */
+    }
+    const query = `n=${encodeURIComponent(String(d.index || ''))}&label=${encodeURIComponent(String(d.label || ''))}&primary=${d.primary ? '1' : '0'}`;
+    win.loadFile(path.join(__dirname, 'renderer', 'identify.html'), { search: query });
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return;
+      win.showInactive();
+    });
+    win.on('closed', () => {
+      identifyWindows = identifyWindows.filter((w) => w !== win);
+    });
+  }
+
+  identifyCloseTimer = setTimeout(() => {
+    closeIdentifyWindows();
+  }, 4500);
+  return { ok: true, count: identifyWindows.length };
 }
 
 /* ------------------------------------------------------------------ */
@@ -390,6 +525,8 @@ function registerIpc() {
     v8: process.versions.v8,
     platform: process.platform,
     arch: process.arch,
+    profile: PROFILE,
+    lowSpec: LOW_SPEC,
     isDev
   }));
 
@@ -445,6 +582,78 @@ function registerIpc() {
   ipcMain.handle('sys:killProcess', (_event, pid) => sys.killProcess(pid));
   ipcMain.handle('sys:latency', (_event, host) => sys.getLatency(host));
   ipcMain.handle('displays:screen', () => screenDisplays());
+
+  /* local machine profile (synchronous so the renderer can style at boot) */
+  ipcMain.on('env:get', (event) => {
+    event.returnValue = {
+      lowSpec: LOW_SPEC,
+      cores: CORES,
+      memBytes: MEM_BYTES,
+      profile: PROFILE
+    };
+  });
+
+  /* display arrangement */
+  ipcMain.handle('displays:state', (_event, force) => displayConfig.getState(Boolean(force)));
+  ipcMain.handle('displays:apply', (_event, layout) => displayConfig.applyLayout(layout));
+  ipcMain.handle('displays:identify', async () => {
+    const state = await displayConfig.getState(false);
+    return openIdentifyWindows(state);
+  });
+  ipcMain.on('displays:identifyClose', (event) => {
+    const win = senderWindow(event);
+    if (!win) return;
+    if (identifyWindows.includes(win)) {
+      try { win.destroy(); } catch (_) { /* ignore */ }
+    }
+  });
+
+  /* Bluetooth / printer removal */
+  ipcMain.handle('devices:removeBluetooth', async (_event, payload) => {
+    const res = await deviceManage.removeBluetooth(payload);
+    if (res && res.ok) sys.invalidate(['bluetooth', 'nativeBt', 'printers']);
+    return res || { ok: false, error: 'The Bluetooth helper returned no result.' };
+  });
+  ipcMain.handle('devices:removePrinter', async (_event, name) => {
+    const res = await deviceManage.removePrinter(name);
+    if (res && res.ok) sys.invalidate(['printers', 'bluetooth', 'nativeBt']);
+    return res || { ok: false, error: 'The printer helper returned no result.' };
+  });
+
+  /* internet speed test */
+  ipcMain.handle('speedtest:start', (event) => {
+    const sender = event.sender;
+    const send = (payload) => {
+      if (!sender || sender.isDestroyed()) return;
+      try { sender.send('speedtest:progress', payload); } catch (_) { /* gone */ }
+    };
+    return speedTest.run(send);
+  });
+  ipcMain.handle('speedtest:cancel', () => speedTest.cancel());
+
+  /* storage cleanup */
+  ipcMain.handle('storageClean:catalog', () => storageClean.catalog());
+  ipcMain.handle('storageClean:scan', (event, options) => {
+    const sender = event.sender;
+    const send = (payload) => {
+      if (!sender || sender.isDestroyed()) return;
+      try { sender.send('storageClean:progress', payload); } catch (_) { /* gone */ }
+    };
+    const opts = options && typeof options === 'object' ? options : {};
+    return storageClean.scan({ force: Boolean(opts.force), onProgress: send });
+  });
+  ipcMain.handle('storageClean:run', (event, ids) => {
+    const sender = event.sender;
+    const send = (payload) => {
+      if (!sender || sender.isDestroyed()) return;
+      try { sender.send('storageClean:progress', payload); } catch (_) { /* gone */ }
+    };
+    return storageClean.clean(ids, send);
+  });
+
+  /* Game Mode / Standard Mode */
+  ipcMain.handle('gameMode:status', (_event, force) => gameMode.status(Boolean(force)));
+  ipcMain.handle('gameMode:set', (_event, enabled) => (enabled ? gameMode.enable() : gameMode.disable()));
 }
 
 /* ------------------------------------------------------------------ */
@@ -463,6 +672,13 @@ if (!gotLock) {
   app.whenReady().then(() => {
     app.setAppUserModelId('com.rigolume.app');
     loadSettings();
+    try {
+      sys.configure({ lite: LOW_SPEC });
+      gpu.configure({ intervalMs: LOW_SPEC ? 1600 : 900 });
+      gameMode.init(app.getPath('userData'));
+    } catch (err) {
+      console.error('Rigolume: service configuration failed:', err && err.message);
+    }
     registerIpc();
     createMainWindow();
     createTray();
@@ -487,6 +703,9 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    if (gpuSyncTimer) clearTimeout(gpuSyncTimer);
+    closeIdentifyWindows();
+    try { speedTest.cancel(); } catch (_) { /* ignore */ }
     gpu.stop();
   });
 

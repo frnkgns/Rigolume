@@ -7,18 +7,25 @@
   const api = window.rigolume;
   if (!R || !api) return;
 
+  const ENV = api.env && typeof api.env === 'object'
+    ? api.env
+    : { lowSpec: false, cores: 0, memBytes: 0, profile: 'full' };
+  const LOW_SPEC = Boolean(ENV.lowSpec);
+  if (LOW_SPEC) document.documentElement.classList.add('low-spec');
+
   const ORDER = ['overview', 'performance', 'displays', 'devices', 'storage', 'network', 'system', 'processes'];
   const HISTORY_KEYS = ['cpu', 'mem', 'gpu', 'disk', 'diskRead', 'diskWrite', 'netRx', 'netTx', 'battery'];
   const VALID_REFRESH = [1000, 2000, 5000];
-  const HISTORY_MAX = 90;
+  const HISTORY_MAX = LOW_SPEC ? 60 : 90;
   R.HISTORY_MAX = HISTORY_MAX;
 
   const state = {
     live: null,
     history: {},
-    settings: { refreshMs: 1000, alwaysOnTop: false },
+    settings: { refreshMs: LOW_SPEC ? 2000 : 1000, alwaysOnTop: false },
     static: { overview: null, graphics: null },
-    appInfo: null
+    appInfo: null,
+    gameMode: { status: null, busy: false, loading: false, pending: null }
   };
   HISTORY_KEYS.forEach((key) => { state.history[key] = []; });
 
@@ -135,6 +142,135 @@
     }
     const top = byId('pref-top');
     if (top) top.checked = Boolean(state.settings.alwaysOnTop);
+    const prof = byId('pref-profile');
+    if (prof) {
+      prof.textContent = LOW_SPEC ? 'Lite · low-spec tuned' : 'Full';
+      prof.className = LOW_SPEC ? 'chip chip-amber' : 'chip chip-cyan';
+    }
+    const profDesc = byId('pref-profile-desc');
+    if (profDesc) {
+      const hw = [ENV.cores ? `${ENV.cores} logical cores` : '', ENV.memBytes ? `${R.fmtBytes(ENV.memBytes, 1)} RAM` : ''].filter(Boolean).join(' · ');
+      profDesc.textContent = LOW_SPEC
+        ? `Auto-detected${hw ? ` (${hw})` : ''}. Lighter effects, slower background sampling and capped chart resolution keep Rigolume responsive on this PC.`
+        : `Auto-detected${hw ? ` (${hw})` : ''}. Full visuals and fastest sampling.`;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Game Mode / Standard Mode switch                                    */
+  /* ------------------------------------------------------------------ */
+
+  function renderGameMode() {
+    const btn = byId('btn-game-mode');
+    const label = byId('gm-label');
+    if (!btn) return;
+    const gm = state.gameMode;
+    const st = gm.status;
+    const enabled = Boolean(st && st.ok && st.enabled);
+    const known = Boolean(st && st.ok);
+    btn.classList.toggle('on', known && enabled);
+    btn.classList.toggle('busy', Boolean(gm.busy));
+    btn.disabled = Boolean(gm.busy);
+    btn.setAttribute('aria-pressed', known && enabled ? 'true' : 'false');
+    if (label) {
+      if (gm.busy) label.textContent = gm.pending === 'disable' ? 'Restoring…' : 'Optimizing…';
+      else if (known) label.textContent = enabled ? 'Game Mode: On' : 'Standard Mode';
+      else label.textContent = gm.loading ? 'Checking…' : 'Game Mode';
+    }
+    if (gm.busy) {
+      btn.title = gm.pending === 'disable'
+        ? 'Restoring your previous Windows settings…'
+        : 'Applying the gaming profile — approve the administrator prompt if Windows asks.';
+    } else if (known && enabled) {
+      btn.title = 'Game Mode is active — click to restore your exact previous Windows settings (Standard Mode).';
+    } else if (known) {
+      btn.title = 'Standard Mode — click to enable Game Mode (gaming optimizations, with a saved backup).';
+    } else {
+      btn.title = 'Game Mode status is not available yet.';
+    }
+  }
+
+  function refreshGameMode(force) {
+    const gm = state.gameMode;
+    if (gm.busy) return Promise.resolve(gm.status);
+    if (!force && gm.status && gm.status.ok) return Promise.resolve(gm.status);
+    if (gm.loading) return gm.loading;
+    gm.loading = api.gameMode.status(Boolean(force))
+      .then((res) => {
+        if (res && typeof res === 'object') {
+          gm.status = res;
+        }
+        return gm.status;
+      })
+      .catch(() => gm.status)
+      .finally(() => {
+        gm.loading = false;
+        renderGameMode();
+      });
+    renderGameMode();
+    return gm.loading;
+  }
+
+  async function toggleGameMode() {
+    const gm = state.gameMode;
+    if (gm.busy) return;
+    const st = gm.status;
+    const enabled = Boolean(st && st.ok && st.enabled);
+    const enabling = !enabled;
+
+    const body = enabling
+      ? `<p>Rigolume will save your current Windows settings, then apply a gaming profile:</p>
+         <ul class="confirm-list">
+           <li>Game Mode, Game DVR / captures off and lower timer/scheduling overhead</li>
+           <li>Windows Game priority tweaks and graphics driver preferences</li>
+           <li>High performance power plan where available</li>
+         </ul>
+         <p>Windows may ask for administrator permission (UAC). You can switch back to Standard Mode at any time to restore every previous value exactly.</p>`
+      : `<p>Rigolume will restore every Windows setting Game Mode changed back to the exact value it had before — including removed values — and delete the backup.</p>
+         <p>Windows may ask for administrator permission (UAC).</p>`;
+
+    const ok = await R.confirmDialog({
+      title: enabling ? 'Enable Game Mode?' : 'Restore Standard Mode?',
+      body,
+      tone: 'primary',
+      icon: enabling ? 'bolt' : 'refresh',
+      confirmLabel: enabling ? 'Enable Game Mode' : 'Restore Standard Mode',
+      confirmIcon: enabling ? 'bolt' : 'refresh',
+      cancelLabel: 'Cancel'
+    });
+    if (!ok || disposed) return;
+
+    gm.busy = true;
+    gm.pending = enabling ? 'enable' : 'disable';
+    renderGameMode();
+    try {
+      const res = await api.gameMode.set(enabling);
+      if (disposed) return;
+      gm.busy = false;
+      gm.pending = null;
+      if (res && res.ok) {
+        const nowEnabled = res.enabled !== undefined ? Boolean(res.enabled) : enabling;
+        gm.status = { ...(gm.status && typeof gm.status === 'object' ? gm.status : {}), ok: true, enabled: nowEnabled, appliedAt: res.appliedAt || (gm.status && gm.status.appliedAt) || null, powerPlan: res.powerPlan || (gm.status && gm.status.powerPlan) || null };
+        if (enabling) {
+          if (res.alreadyEnabled) toast('Game Mode is already enabled', 'info');
+          else toast('Game Mode enabled — Windows is tuned for gaming', 'ok');
+        } else {
+          if (res.note) toast(res.note, 'info');
+          else toast('Standard Mode restored — your previous settings are back', 'ok');
+        }
+      } else if (res && res.canceled) {
+        toast('Administrator permission was not granted — nothing changed', 'info');
+      } else {
+        toast(`Game Mode change failed: ${(res && res.error) || 'unknown error'}`, 'err');
+      }
+      renderGameMode();
+      refreshGameMode(true);
+    } catch (err) {
+      gm.busy = false;
+      gm.pending = null;
+      renderGameMode();
+      toast(`Game Mode change failed: ${String((err && err.message) || err)}`, 'err');
+    }
   }
 
   function openPrefs() {
@@ -523,12 +659,15 @@
 
   function scheduleLive() {
     clearTimeout(liveTimer);
+    liveTimer = null;
+    if (disposed || document.hidden) return;
     const delay = Math.max(250, Number(state.settings.refreshMs) || 1000);
     liveTimer = setTimeout(tick, delay);
   }
 
   async function tick() {
     if (disposed || liveInFlight) return;
+    if (document.hidden) return;
     liveInFlight = true;
     try {
       const data = await api.sys.live();
@@ -559,7 +698,7 @@
   }
 
   function requestLiveNow() {
-    if (!liveStarted || liveInFlight || disposed) return;
+    if (!liveStarted || liveInFlight || disposed || document.hidden) return;
     clearTimeout(liveTimer);
     liveTimer = null;
     tick();
@@ -578,6 +717,7 @@
     on('btn-max', 'click', toggleMaximize);
     on('btn-close', 'click', () => api.window.close());
     on('btn-hud', 'click', openHud);
+    on('btn-game-mode', 'click', () => { toggleGameMode(); });
 
     on('btn-prefs', 'click', (event) => {
       event.stopPropagation();
@@ -637,10 +777,19 @@
       api.settings.onChange((next) => applySettings(next));
     }
     window.addEventListener('focus', () => {
-      if (!document.hidden) requestLiveNow();
+      if (!document.hidden) {
+        requestLiveNow();
+        refreshGameMode(false);
+      }
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) requestLiveNow();
+      if (document.hidden) {
+        clearTimeout(liveTimer);
+        liveTimer = null;
+        return;
+      }
+      requestLiveNow();
+      refreshGameMode(false);
     });
     window.addEventListener('beforeunload', () => {
       disposed = true;
@@ -678,6 +827,13 @@
     syncAbout();
     liveStarted = true;
     tick();
+    renderGameMode();
+    setTimeout(() => {
+      if (!disposed) refreshGameMode(false);
+    }, LOW_SPEC ? 1500 : 700);
+    setInterval(() => {
+      if (!disposed && !document.hidden && !state.gameMode.busy) refreshGameMode(false);
+    }, 120000);
   }
 
   if (document.readyState === 'loading') {

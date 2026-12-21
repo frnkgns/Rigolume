@@ -4,6 +4,11 @@
   const R = window.Rigo;
   const { esc, icon, fmtPct, clamp } = R;
 
+  function prettyMac(value) {
+    const hex = String(value || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+    return hex.length === 12 ? hex.replace(/(..)(?=.)/g, '$1:') : '';
+  }
+
   function emptyState(title, text, ico) {
     return `<div class="empty">${icon(ico || 'check', 22)}<b>${esc(title)}</b>${esc(text || '')}</div>`;
   }
@@ -28,6 +33,7 @@
       let visible = false;
       let loading = false;
       let data = null;
+      let mutation = null;
 
       root.innerHTML = `
         <div class="page-head">
@@ -106,12 +112,16 @@
       }
 
       function bluetoothCard(list) {
-        const rows = list.map((b) => {
+        const rows = list.map((b, i) => {
           const side = [];
           if (b.connected === true) side.push('<span class="chip chip-green">Connected</span>');
           else if (b.connected === false) side.push('<span class="chip">Not connected</span>');
           if (b.batteryPercent !== null && b.batteryPercent !== undefined) side.push(`<span class="chip chip-amber">Battery ${Math.round(b.batteryPercent)}%</span>`);
-          const sub = [R.cleanText(b.manufacturer), R.cleanText(b.type)].filter(Boolean).join(' · ') || b.macDevice || 'Bluetooth device';
+          const macText = prettyMac(b.mac || b.macDevice || b.macHost);
+          const sub = [R.cleanText(b.manufacturer), R.cleanText(b.type), macText].filter(Boolean).join(' · ') || b.macDevice || 'Bluetooth device';
+          const action = b.removable && macText
+            ? `<div class="dev-actions"><button class="btn btn-ghost btn-xs dev-btn" type="button" data-unpair="${i}" title="Unpair ${esc(b.name)}">${icon('trash', 12)}<span>Unpair</span></button></div>`
+            : '';
           return `
             <div class="dev-row">
               <span class="dev-ico" style="--c:#9b7bff">${icon('bluetooth', 17)}</span>
@@ -120,6 +130,7 @@
                 <div class="dev-sub">${esc(sub)}</div>
               </div>
               <div class="dev-side">${side.join('')}</div>
+              ${action}
             </div>`;
         }).join('');
         return `
@@ -235,13 +246,16 @@
       }
 
       function printersCard(list) {
-        const rows = list.map((p) => {
+        const rows = list.map((p, i) => {
           const side = [];
           const st = R.cleanText(p.status);
           if (st) side.push(`<span class="chip ${/normal|idle|ready/i.test(st) ? 'chip-green' : 'chip-amber'}">${esc(st)}</span>`);
           if (p.default) side.push('<span class="chip chip-cyan">Default</span>');
           if (p.shared) side.push('<span class="chip">Shared</span>');
-          const sub = [R.cleanText(p.model), p.uri].filter(Boolean).join(' · ') || (p.local === false ? 'Network printer' : 'Local printer');
+          const sub = [R.cleanText(p.model), p.uri || p.port].filter(Boolean).join(' · ') || (p.local === false ? 'Network printer' : 'Local printer');
+          const action = p.name
+            ? `<div class="dev-actions"><button class="btn btn-ghost btn-xs dev-btn" type="button" data-remove-printer="${i}" title="Remove ${esc(p.name)}">${icon('trash', 12)}<span>Remove</span></button></div>`
+            : '';
           return `
             <div class="dev-row">
               <span class="dev-ico" style="--c:#ffc14d">${icon('printer', 17)}</span>
@@ -250,6 +264,7 @@
                 <div class="dev-sub">${esc(sub)}</div>
               </div>
               <div class="dev-side">${side.join('')}</div>
+              ${action}
             </div>`;
         }).join('');
         return `
@@ -284,8 +299,123 @@
           </div>`;
       }
 
+      function syncMutationUI() {
+        root.querySelectorAll('[data-unpair]').forEach((btn) => {
+          const busy = Boolean(mutation);
+          const mine = busy && mutation.type === 'unpair' && Number(btn.getAttribute('data-unpair')) === mutation.index;
+          btn.disabled = busy || !data;
+          btn.classList.toggle('is-busy', mine);
+          btn.innerHTML = mine ? `${icon('refresh', 12)}<span>Unpairing…</span>` : `${icon('trash', 12)}<span>Unpair</span>`;
+        });
+        root.querySelectorAll('[data-remove-printer]').forEach((btn) => {
+          const busy = Boolean(mutation);
+          const mine = busy && mutation.type === 'printer' && Number(btn.getAttribute('data-remove-printer')) === mutation.index;
+          btn.disabled = busy || !data;
+          btn.classList.toggle('is-busy', mine);
+          btn.innerHTML = mine ? `${icon('refresh', 12)}<span>Removing…</span>` : `${icon('trash', 12)}<span>Remove</span>`;
+        });
+        const rescan = $('#dv-rescan');
+        if (rescan) rescan.disabled = Boolean(mutation);
+      }
+
+      async function unpairBluetooth(index) {
+        if (mutation || loading || !data) return;
+        if (!api.devices || typeof api.devices.removeBluetooth !== 'function') {
+          ctx.toast('Bluetooth unpairing is not available', 'err');
+          return;
+        }
+        const b = (data.bluetooth || [])[index];
+        if (!b || !b.removable) return;
+        const name = b.name || 'Bluetooth device';
+        const macText = prettyMac(b.mac || b.macDevice || b.macHost);
+        const ok = await R.confirmDialog({
+          title: 'Unpair Bluetooth device?',
+          body: `<p>Rigolume will unpair <b>${esc(name)}</b>${macText ? ` <span class="mono">(${esc(macText)})</span>` : ''} from Windows.</p>
+                 <p>You will need to pair it again to use it with this PC. Windows may ask for administrator permission (UAC).</p>`,
+          tone: 'danger',
+          icon: 'bluetooth',
+          confirmLabel: 'Unpair device',
+          confirmIcon: 'trash',
+          cancelLabel: 'Keep device'
+        });
+        if (!ok || !alive) return;
+        mutation = { type: 'unpair', index, label: name };
+        syncMutationUI();
+        try {
+          const payload = {
+            id: b.nativeId || b.id || b.device || '',
+            mac: b.mac || b.macDevice || b.macHost || ''
+          };
+          const res = await api.devices.removeBluetooth(payload);
+          if (!alive) return;
+          mutation = null;
+          if (res && res.ok) {
+            const list = Array.isArray(data.bluetooth) ? data.bluetooth : [];
+            data.bluetooth = list.filter((x) => x !== b && !(x && b.mac && x.mac && x.mac === b.mac));
+            render();
+            ctx.toast(`Unpaired ${name}`, 'ok');
+          } else if (res && res.canceled) {
+            ctx.toast('Administrator permission was not granted — nothing was unpaired', 'info');
+          } else {
+            ctx.toast(`Could not unpair ${name}: ${(res && res.error) || 'unknown error'}`, 'err');
+          }
+          syncMutationUI();
+        } catch (err) {
+          if (!alive) return;
+          mutation = null;
+          syncMutationUI();
+          ctx.toast(`Could not unpair ${name}: ${String((err && err.message) || err)}`, 'err');
+        }
+      }
+
+      async function removePrinter(index) {
+        if (mutation || loading || !data) return;
+        if (!api.devices || typeof api.devices.removePrinter !== 'function') {
+          ctx.toast('Printer removal is not available', 'err');
+          return;
+        }
+        const p = (data.printers || [])[index];
+        if (!p || !p.name) return;
+        const name = p.name;
+        const port = p.uri || p.port || '';
+        const ok = await R.confirmDialog({
+          title: 'Remove printer?',
+          body: `<p>Rigolume will remove <b>${esc(name)}</b>${port ? ` <span class="mono">(${esc(port)})</span>` : ''} from Windows.</p>
+                 <p>Its print queue is removed from this PC. You can add it again later from Windows settings. Windows may ask for administrator permission (UAC).</p>`,
+          tone: 'danger',
+          icon: 'printer',
+          confirmLabel: 'Remove printer',
+          confirmIcon: 'trash',
+          cancelLabel: 'Keep printer'
+        });
+        if (!ok || !alive) return;
+        mutation = { type: 'printer', index, label: name };
+        syncMutationUI();
+        try {
+          const res = await api.devices.removePrinter(name);
+          if (!alive) return;
+          mutation = null;
+          if (res && res.ok) {
+            const list = Array.isArray(data.printers) ? data.printers : [];
+            data.printers = list.filter((x) => x !== p && !(x && x.name === name));
+            render();
+            ctx.toast(`Removed printer ${name}`, 'ok');
+          } else if (res && res.canceled) {
+            ctx.toast('Administrator permission was not granted — nothing was removed', 'info');
+          } else {
+            ctx.toast(`Could not remove printer: ${(res && res.error) || 'unknown error'}`, 'err');
+          }
+          syncMutationUI();
+        } catch (err) {
+          if (!alive) return;
+          mutation = null;
+          syncMutationUI();
+          ctx.toast(`Could not remove printer: ${String((err && err.message) || err)}`, 'err');
+        }
+      }
+
       async function load(force, btn) {
-        if (loading) return;
+        if (loading || mutation) return;
         loading = true;
         const rescanBtn = btn || $('#dv-rescan');
         if (rescanBtn) {
@@ -323,7 +453,13 @@
       }
 
       root.addEventListener('click', (event) => {
-        if (event.target.closest('#dv-rescan') || event.target.closest('[data-action="rescan"]')) load(true, event.target.closest('button'));
+        if (!alive) return;
+        const rescan = event.target.closest('#dv-rescan') || event.target.closest('[data-action="rescan"]');
+        if (rescan) { load(true, rescan.closest('button')); return; }
+        const unpairBtn = event.target.closest('[data-unpair]');
+        if (unpairBtn) { unpairBluetooth(Number(unpairBtn.getAttribute('data-unpair'))); return; }
+        const printerBtn = event.target.closest('[data-remove-printer]');
+        if (printerBtn) { removePrinter(Number(printerBtn.getAttribute('data-remove-printer'))); }
       });
 
       return {
@@ -335,6 +471,7 @@
         live() {},
         destroy() {
           alive = false;
+          mutation = null;
           root.innerHTML = '';
         }
       };

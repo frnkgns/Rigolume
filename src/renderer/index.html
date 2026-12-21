@@ -19,6 +19,9 @@
       </div>
       <div class="tb-drag"></div>
       <div class="tb-actions">
+        <button class="tb-pill gm" id="btn-game-mode" type="button" title="Switch between Game Mode and Standard Mode">
+          <span data-ico="bolt" data-ico-size="15"></span><span id="gm-label">Game Mode</span>
+        </button>
         <button class="tb-pill" id="btn-hud" title="Switch to the always-on-top Pulse Bar">
           <span data-ico="wave" data-ico-size="15"></span><span>Pulse Bar</span>
         </button>
@@ -81,6 +84,13 @@
       <button class="tb-icon sm" id="prefs-close" title="Close" aria-label="Close preferences">
         <span data-ico="close" data-ico-size="15"></span>
       </button>
+    </div>
+    <div class="pref-row">
+      <div>
+        <div class="pref-name">Performance profile</div>
+        <div class="pref-desc" id="pref-profile-desc">Chosen automatically for this PC.</div>
+      </div>
+      <span class="chip chip-cyan" id="pref-profile">—</span>
     </div>
     <div class="pref-row">
       <div>

@@ -126,6 +126,22 @@ button, input, select { font-family: inherit; }
 }
 .tb-pill:hover { border-color: rgba(110, 220, 255, 0.6); box-shadow: 0 0 20px rgba(56, 214, 255, 0.22); color: #fff; }
 .tb-pill:active { transform: translateY(1px); }
+.tb-pill.gm {
+  border-color: rgba(255, 193, 77, 0.32);
+  background: linear-gradient(135deg, rgba(255, 193, 77, 0.15), rgba(255, 111, 216, 0.1));
+  color: #ffe1a8;
+}
+.tb-pill.gm:hover { border-color: rgba(255, 205, 110, 0.62); box-shadow: 0 0 20px rgba(255, 193, 77, 0.22); color: #fff; }
+.tb-pill.gm.on {
+  border-color: rgba(62, 230, 168, 0.55);
+  background: linear-gradient(135deg, rgba(62, 230, 168, 0.22), rgba(56, 214, 255, 0.18));
+  color: #d8ffee;
+  box-shadow: 0 0 18px rgba(62, 230, 168, 0.22);
+}
+.tb-pill.gm.on:hover { border-color: rgba(110, 255, 205, 0.75); box-shadow: 0 0 22px rgba(62, 230, 168, 0.3); }
+.tb-pill.gm.busy { cursor: progress; opacity: 0.8; }
+.tb-pill.gm.busy .ico { animation: spin 0.9s linear infinite; }
+.tb-pill[disabled] { opacity: 0.55; pointer-events: none; }
 
 .tb-icon {
   width: 30px; height: 30px; border-radius: 8px;
@@ -499,6 +515,39 @@ select.input option { background: #0d1522; color: var(--text); }
 .modal-text b { color: var(--text); font-weight: 600; }
 .modal-err { margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12px; background: rgba(255, 93, 122, 0.12); border: 1px solid rgba(255, 93, 122, 0.3); color: #ffc2cc; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.confirm-modal { width: 470px; }
+.confirm-body { margin-top: 10px; }
+.confirm-body p { margin: 0 0 8px; }
+.confirm-body p:last-child { margin-bottom: 0; }
+.confirm-sub { color: var(--muted); }
+.confirm-list {
+  list-style: none; margin: 0 0 10px; padding: 0;
+  display: flex; flex-direction: column; gap: 7px;
+  max-height: 240px; overflow-y: auto;
+}
+.confirm-list > li {
+  padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.028);
+}
+.confirm-list-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; }
+.confirm-list-top b { color: var(--text); font-weight: 650; }
+.confirm-list-top span { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.confirm-list-locs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.confirm-list-locs .mono {
+  font-size: 10.5px; color: var(--muted);
+  background: rgba(5, 10, 18, 0.55); border: 1px solid var(--line);
+  border-radius: 6px; padding: 2px 6px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.confirm-warn {
+  margin-top: 7px; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid rgba(255, 93, 122, 0.36); background: rgba(255, 93, 122, 0.11);
+  color: #ffc2cc; font-size: 11.5px; font-weight: 550; line-height: 1.45;
+}
+.confirm-note { font-size: 11.5px; color: var(--faint); margin: 0 !important; line-height: 1.5; }
+.modal-ico.tone-danger { background: rgba(255, 93, 122, 0.13); color: var(--rose); }
+.modal-ico.tone-primary { background: rgba(56, 214, 255, 0.13); color: var(--cyan); }
+.modal-ico.tone-default { background: rgba(255, 255, 255, 0.07); color: var(--muted); }
 
 /* ------------------------------------------------------------------ */
 /* Responsive + motion                                                 */
@@ -534,3 +583,38 @@ select.input option { background: #0d1522; color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Low-spec profile: keep the look, drop the expensive effects         */
+/* ------------------------------------------------------------------ */
+
+html.low-spec body { background: #05080e; }
+html.low-spec body::before { display: none; }
+html.low-spec .page.active { animation: none; }
+html.low-spec .prefs, html.low-spec .modal { animation: none; }
+html.low-spec .modal-back { animation: none; backdrop-filter: none; background: rgba(3, 6, 11, 0.82); }
+html.low-spec .live-dot { animation: none; box-shadow: none; }
+html.low-spec .skeleton, html.low-spec .sk-line { animation: none; }
+html.low-spec .sk-line { background: rgba(255, 255, 255, 0.06); }
+html.low-spec .toast { animation: none; }
+html.low-spec .toast.out { animation: none; opacity: 0; }
+html.low-spec .view { scroll-behavior: auto; }
+html.low-spec *, html.low-spec *::before, html.low-spec *::after { scroll-behavior: auto !important; }
+html.low-spec .card { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); }
+html.low-spec .hero::after { display: none; }
+html.low-spec .nav-item.active .nav-ico { filter: none; }
+html.low-spec .tb-logo { box-shadow: none; }
+html.low-spec .bar > i, html.low-spec .stackbar > span { transition: none; }
+html.low-spec .btn,
+html.low-spec .nav-item,
+html.low-spec .tb-pill,
+html.low-spec .tb-icon,
+html.low-spec .kpi,
+html.low-spec .hud-mock,
+html.low-spec .input,
+html.low-spec .switch span,
+html.low-spec .switch span::after,
+html.low-spec .seg button { transition: none; }
+html.low-spec .kpi:hover, html.low-spec .hud-mock:hover { transform: none; box-shadow: none; }
+html.low-spec .btn:active, html.low-spec .tb-pill:active { transform: none; }
+html.low-spec .nav-item.active { box-shadow: none; }

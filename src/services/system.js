@@ -3,9 +3,29 @@
 const os = require('os');
 const si = require('systeminformation');
 const gpu = require('./gpu');
+const deviceManage = require('./device-manage');
 
 const STATIC_TTL = 6 * 60 * 60 * 1000;
 const cache = new Map();
+
+/* Low-spec PCs keep cached samples longer so slow PowerShell/WMI sources are
+   polled less often while the UI still refreshes smoothly. */
+let liteMode = false;
+
+function configure(options) {
+  if (options && typeof options === 'object') liteMode = Boolean(options.lite);
+}
+
+function invalidate(keys) {
+  const list = Array.isArray(keys) ? keys : [keys];
+  for (const key of list) {
+    const k = String(key || '');
+    if (!k) continue;
+    for (const existing of Array.from(cache.keys())) {
+      if (existing === k || existing.startsWith(`${k}:`)) cache.delete(existing);
+    }
+  }
+}
 
 function arr(value) {
   return Array.isArray(value) ? value : [];
@@ -42,8 +62,9 @@ function text(value) {
 function cached(key, ttlMs, loader, { force = false } = {}) {
   const now = Date.now();
   const existing = cache.get(key);
+  const ttl = liteMode ? Math.round(ttlMs * 1.6) : ttlMs;
 
-  if (!force && existing && existing.hasValue && now - existing.at < ttlMs) {
+  if (!force && existing && existing.hasValue && now - existing.at < ttl) {
     return Promise.resolve(existing.data);
   }
   if (existing && existing.pending) {
@@ -472,6 +493,69 @@ function normaliseBluetooth(raw) {
     }));
 }
 
+function macBytes(value) {
+  const hex = String(value || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  return hex.length === 12 ? hex : '';
+}
+
+function prettyMac(hex) {
+  const h = macBytes(hex);
+  if (!h) return '';
+  return h.replace(/(..)(?=.)/g, '$1:');
+}
+
+/**
+ * Merge Windows' own paired-device list (which has the real Bluetooth address
+ * needed for unpairing) into systeminformation's list so the Devices page can
+ * offer Unpair on every removable device.
+ */
+function mergeBluetooth(list, nativeList) {
+  const out = list.map((b) => ({
+    ...b,
+    mac: macBytes(b.macDevice) || macBytes(b.macHost),
+    removable: Boolean(macBytes(b.macDevice) || macBytes(b.macHost)),
+    status: '',
+    nativeId: '',
+    present: b.connected === true
+  }));
+  const natives = (Array.isArray(nativeList) ? nativeList : []).filter((n) => n && macBytes(n.mac));
+  for (const n of natives) {
+    const mac = macBytes(n.mac);
+    const pretty = prettyMac(mac);
+    if (!mac) continue;
+    let match = out.find((b) => macBytes(b.macDevice) === mac || macBytes(b.macHost) === mac || macBytes(b.mac) === mac);
+    if (!match && n.name) {
+      const wanted = text(n.name).toLowerCase();
+      match = out.find((b) => text(b.name).toLowerCase() === wanted);
+    }
+    if (match) {
+      match.mac = mac;
+      match.removable = true;
+      match.nativeId = text(n.id);
+      match.present = Boolean(n.present);
+      match.status = text(n.status);
+      if (match.connected === null) match.connected = Boolean(n.present);
+      continue;
+    }
+    out.push({
+      device: text(n.id),
+      name: text(n.name) || 'Bluetooth device',
+      manufacturer: '',
+      macDevice: pretty,
+      macHost: '',
+      batteryPercent: null,
+      type: 'Bluetooth',
+      connected: Boolean(n.present),
+      mac,
+      removable: true,
+      status: text(n.status),
+      nativeId: text(n.id),
+      present: Boolean(n.present)
+    });
+  }
+  return out;
+}
+
 function normaliseAudio(raw) {
   return arr(raw)
     .filter(Boolean)
@@ -811,7 +895,7 @@ function warmUp() {
     /* helper failures are handled inside gpu.js */
   }
   /* Heaviest / first-screen sources first so they spread across the pool. */
-  [
+  const starters = [
     source.networkStats,
     source.graphics,
     source.cpu,
@@ -827,15 +911,21 @@ function warmUp() {
     source.memLayout,
     source.baseboard,
     source.bios,
-    source.mem
-  ].forEach((fn) => {
-    try {
-      Promise.resolve(fn()).catch(() => {});
-    } catch (_) {
-      /* ignore */
-    }
+    source.mem,
+    () => cached('defaultNet', 20000, () => si.networkInterfaceDefault())
+  ];
+  const step = liteMode ? 80 : 0;
+  starters.forEach((fn, index) => {
+    const run = () => {
+      try {
+        Promise.resolve(fn()).catch(() => {});
+      } catch (_) {
+        /* ignore */
+      }
+    };
+    if (step) setTimeout(run, index * step);
+    else run();
   });
-  cached('defaultNet', 20000, () => si.networkInterfaceDefault());
 }
 
 /* ------------------------------------------------------------------ */
@@ -886,17 +976,18 @@ async function getGraphics(force = false) {
 }
 
 async function getDevices(force = false) {
-  const [usb, bluetooth, audio, printers, wifiIfaces, wifiConns] = await Promise.all([
+  const [usb, bluetooth, audio, printers, wifiIfaces, wifiConns, nativeBt] = await Promise.all([
     source.usb(force),
     source.bluetoothDevices(force),
     source.audio(force),
     source.printers(force),
     source.wifiInterfaces(force),
-    source.wifiConnections(force)
+    source.wifiConnections(force),
+    cached('nativeBt', 20000, () => deviceManage.listBluetooth(), { force })
   ]);
   return {
     usb: normaliseUsb(usb),
-    bluetooth: normaliseBluetooth(bluetooth),
+    bluetooth: mergeBluetooth(normaliseBluetooth(bluetooth), nativeBt),
     audio: normaliseAudio(audio),
     printers: normalisePrinters(printers),
     wifiInterfaces: normaliseWifiInterfaces(wifiIfaces),
@@ -1074,6 +1165,8 @@ async function getLatency(host) {
 }
 
 module.exports = {
+  configure,
+  invalidate,
   warmUp,
   getLive,
   getOverviewStatic,

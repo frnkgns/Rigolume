@@ -38,6 +38,22 @@
       let peakTx = 0;
       let activeLat = null;
       const connFilter = { query: '', proto: 'all' };
+      let unsubSpeed = null;
+      let speed = {
+        running: false,
+        canceling: false,
+        phase: null,
+        progress: 0,
+        overall: 0,
+        down: null,
+        up: null,
+        lat: null,
+        jitter: null,
+        status: 'Ready when you are — the test takes about 15 seconds.',
+        sub: 'Cloudflare public test endpoints · uses real internet data',
+        result: null,
+        error: null
+      };
 
       root.innerHTML = `
         <div class="page-head">
@@ -90,6 +106,42 @@
               <div class="lat-val" id="nw-lat-val" style="color:var(--faint)">—</div>
               <div class="lat-sub" id="nw-lat-sub"><b>Not tested yet</b>Round-trip time to a public resolver.</div>
             </div>
+          </div>
+        </section>
+
+        <section class="card speed-card" id="nw-speed-card" style="margin-top:16px">
+          <div class="card-head">
+            <div>
+              <div class="card-title">${icon('bolt', 16)}<span>Internet speed test</span></div>
+              <div class="card-sub">Measure real download, upload, latency and jitter through Cloudflare — independent of this PC's adapters</div>
+            </div>
+            <div class="speed-head-right">
+              <span class="chip chip-cyan" id="nw-speed-chip">Ready</span>
+              <button class="btn btn-primary btn-sm" id="nw-speed-btn" type="button"><span class="speed-btn-ico">${icon('bolt', 14)}</span><span id="nw-speed-btn-label">Start speed test</span></button>
+            </div>
+          </div>
+          <div class="speed-grid">
+            <div class="speed-metric" data-speed-metric="down" style="--c:#38d6ff">
+              <div class="speed-metric-top">${icon('down', 13)}<span>Download</span></div>
+              <div class="speed-val"><span id="nw-speed-down">—</span><small>Mbps</small></div>
+            </div>
+            <div class="speed-metric" data-speed-metric="up" style="--c:#9b7bff">
+              <div class="speed-metric-top">${icon('up', 13)}<span>Upload</span></div>
+              <div class="speed-val"><span id="nw-speed-up">—</span><small>Mbps</small></div>
+            </div>
+            <div class="speed-metric" data-speed-metric="latency" style="--c:#3ee6a8">
+              <div class="speed-metric-top">${icon('clock', 13)}<span>Latency</span></div>
+              <div class="speed-val"><span id="nw-speed-lat">—</span><small>ms</small></div>
+            </div>
+            <div class="speed-metric" data-speed-metric="jitter" style="--c:#ffc14d">
+              <div class="speed-metric-top">${icon('wave', 13)}<span>Jitter</span></div>
+              <div class="speed-val"><span id="nw-speed-jitter">—</span><small>ms</small></div>
+            </div>
+          </div>
+          <div class="speed-progress">
+            <div class="speed-progress-top"><span id="nw-speed-status">Ready when you are — the test takes about 15 seconds.</span><b id="nw-speed-pct">0%</b></div>
+            <div class="bar lg c-cyan" id="nw-speed-bar" role="progressbar" aria-label="Speed test progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
+            <div class="speed-progress-sub" id="nw-speed-sub">Cloudflare public test endpoints · uses real internet data</div>
           </div>
         </section>
 
@@ -204,9 +256,266 @@
       }
 
       root.addEventListener('click', (event) => {
-        const btn = event.target.closest('[data-lat]');
+        const target = event.target && event.target.closest ? event.target : null;
+        if (!target) return;
+        if (target.closest('#nw-speed-btn')) { toggleSpeedTest(); return; }
+        const btn = target.closest('[data-lat]');
         if (btn) testLatency(btn.dataset.lat, btn);
       });
+
+      /* ---------------- speed test ---------------- */
+
+      function fmtMbps(value) {
+        const n = Number(value);
+        if (value === null || value === undefined || !Number.isFinite(n)) return '—';
+        if (n <= 0) return '0';
+        if (n >= 100) return String(Math.round(n));
+        if (n >= 10) return n.toFixed(1);
+        return n.toFixed(2);
+      }
+
+      function fmtMs(value) {
+        const n = Number(value);
+        if (value === null || value === undefined || !Number.isFinite(n)) return '—';
+        return n >= 100 ? String(Math.round(n)) : n.toFixed(1);
+      }
+
+      function speedChip() {
+        if (speed.running) {
+          if (speed.phase === 'download') return { text: 'Testing download', cls: 'chip chip-cyan' };
+          if (speed.phase === 'upload') return { text: 'Testing upload', cls: 'chip chip-cyan' };
+          if (speed.phase === 'done') return { text: 'Complete', cls: 'chip chip-green' };
+          return { text: 'Checking latency', cls: 'chip chip-cyan' };
+        }
+        if (speed.result) return { text: 'Complete', cls: 'chip chip-green' };
+        if (speed.phase === 'canceled') return { text: 'Canceled', cls: 'chip' };
+        if (speed.phase === 'error') return { text: 'Failed', cls: 'chip chip-rose' };
+        return { text: 'Ready', cls: 'chip chip-cyan' };
+      }
+
+      function renderSpeed() {
+        const card = $('#nw-speed-card');
+        if (!card) return;
+        const chip = $('#nw-speed-chip');
+        const btn = $('#nw-speed-btn');
+        const btnLabel = $('#nw-speed-btn-label');
+        const btnIco = btn ? btn.querySelector('.speed-btn-ico') : null;
+        const running = Boolean(speed.running);
+        const overall = clamp(Number(speed.overall) || 0, 0, 1);
+        const pct = Math.round(overall * 100);
+
+        if (chip) {
+          const c = speedChip();
+          chip.textContent = c.text;
+          chip.className = c.cls;
+        }
+
+        if (btn) {
+          btn.disabled = running && Boolean(speed.canceling);
+          btn.className = running ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm';
+          btn.title = running ? 'Stop the speed test' : 'Run a Cloudflare speed test';
+          btn.setAttribute('aria-label', running ? 'Cancel speed test' : 'Start speed test');
+          if (btnLabel) {
+            btnLabel.textContent = running
+              ? (speed.canceling ? 'Canceling…' : 'Cancel test')
+              : (speed.result || speed.phase === 'canceled' || speed.phase === 'error' ? 'Test again' : 'Start speed test');
+          }
+          if (btnIco) {
+            const want = running ? 'close' : 'bolt';
+            if (btnIco.dataset.ico !== want) {
+              btnIco.dataset.ico = want;
+              btnIco.innerHTML = icon(want, 14);
+            }
+          }
+        }
+
+        const downEl = $('#nw-speed-down');
+        const upEl = $('#nw-speed-up');
+        const latEl = $('#nw-speed-lat');
+        const jitterEl = $('#nw-speed-jitter');
+        if (downEl) downEl.textContent = fmtMbps(speed.down);
+        if (upEl) upEl.textContent = fmtMbps(speed.up);
+        if (latEl) latEl.textContent = fmtMs(speed.lat);
+        if (jitterEl) jitterEl.textContent = fmtMs(speed.jitter);
+
+        const active = new Set();
+        if (running) {
+          if (speed.phase === 'latency') { active.add('latency'); active.add('jitter'); }
+          else if (speed.phase === 'download') { active.add('down'); active.add('latency'); }
+          else if (speed.phase === 'upload') { active.add('up'); active.add('down'); }
+        }
+        card.querySelectorAll('[data-speed-metric]').forEach((el) => {
+          const key = el.getAttribute('data-speed-metric');
+          el.classList.toggle('active', active.has(key));
+          const val = el.querySelector('.speed-val > span');
+          if (val) val.classList.toggle('is-live', active.has(key));
+        });
+
+        const statusEl = $('#nw-speed-status');
+        if (statusEl) {
+          statusEl.textContent = speed.status || '';
+          statusEl.className = speed.phase === 'error' ? 'err' : (speed.result || speed.phase === 'done' ? 'ok' : '');
+        }
+        const pctEl = $('#nw-speed-pct');
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        const bar = $('#nw-speed-bar');
+        if (bar) {
+          const fill = bar.querySelector('i');
+          if (fill) fill.style.width = `${pct}%`;
+          bar.className = `bar lg ${speed.phase === 'error' ? 'danger' : (speed.result || speed.phase === 'done') ? 'c-green' : 'c-cyan'}`;
+          bar.setAttribute('aria-valuenow', String(pct));
+        }
+        const subEl = $('#nw-speed-sub');
+        if (subEl) subEl.textContent = speed.sub || '';
+        const prog = card.querySelector('.speed-progress');
+        if (prog) prog.classList.toggle('is-running', running);
+      }
+
+      function applySpeedProgress(p) {
+        if (!p || !speed.running) return;
+        const phase = p.phase;
+        if (phase === 'latency') {
+          speed.phase = 'latency';
+          speed.progress = clamp(Number(p.progress) || 0, 0, 1);
+          speed.status = 'Checking latency…';
+          speed.sub = p.latencyMs !== null && p.latencyMs !== undefined
+            ? `Measuring round-trip time to Cloudflare — ${fmtMs(p.latencyMs)} ms so far`
+            : 'Measuring round-trip time to Cloudflare…';
+        } else if (phase === 'download') {
+          speed.phase = 'download';
+          speed.progress = clamp(Number(p.progress) || 0, 0, 1);
+          if (p.mbps !== null && p.mbps !== undefined && Number.isFinite(Number(p.mbps))) speed.down = Number(p.mbps);
+          if (p.latencyMs !== null && p.latencyMs !== undefined) speed.lat = Number(p.latencyMs);
+          if (p.jitterMs !== null && p.jitterMs !== undefined) speed.jitter = Number(p.jitterMs);
+          speed.status = 'Testing download…';
+          const got = Number(p.bytes) > 0 ? ` · ${fmtBytes(Number(p.bytes), 1)} received` : '';
+          speed.sub = `Streaming from Cloudflare — ${fmtMbps(speed.down)} Mbps so far${got}`;
+        } else if (phase === 'upload') {
+          speed.phase = 'upload';
+          speed.progress = clamp(Number(p.progress) || 0, 0, 1);
+          if (p.mbps !== null && p.mbps !== undefined && Number.isFinite(Number(p.mbps))) speed.up = Number(p.mbps);
+          if (p.downMbps !== null && p.downMbps !== undefined) speed.down = Number(p.downMbps);
+          if (p.latencyMs !== null && p.latencyMs !== undefined) speed.lat = Number(p.latencyMs);
+          if (p.jitterMs !== null && p.jitterMs !== undefined) speed.jitter = Number(p.jitterMs);
+          speed.status = 'Testing upload…';
+          const sent = Number(p.bytes) > 0 ? ` · ${fmtBytes(Number(p.bytes), 1)} sent` : '';
+          speed.sub = `Uploading to Cloudflare — ${fmtMbps(speed.up)} Mbps so far${sent}`;
+        } else if (phase === 'done') {
+          speed.phase = 'done';
+          speed.progress = 1;
+          if (p.downMbps !== null && p.downMbps !== undefined) speed.down = Number(p.downMbps);
+          if (p.upMbps !== null && p.upMbps !== undefined) speed.up = Number(p.upMbps);
+          if (p.latencyMs !== null && p.latencyMs !== undefined) speed.lat = Number(p.latencyMs);
+          if (p.jitterMs !== null && p.jitterMs !== undefined) speed.jitter = Number(p.jitterMs);
+          speed.status = 'Test complete.';
+        }
+        if (p.overall !== null && p.overall !== undefined && Number.isFinite(Number(p.overall))) {
+          speed.overall = clamp(Number(p.overall), 0, 1);
+        }
+        renderSpeed();
+      }
+
+      function onSpeedProgress(p) {
+        if (!alive || !p) return;
+        if (p.phase === 'done' && !speed.running) {
+          /* The final result arrives through the start() promise. */
+          return;
+        }
+        applySpeedProgress(p);
+      }
+
+      async function startSpeedTest() {
+        if (speed.running) return;
+        if (!api.speedtest || typeof api.speedtest.start !== 'function') {
+          ctx.toast('The speed test is not available', 'err');
+          return;
+        }
+        speed = {
+          running: true,
+          canceling: false,
+          phase: 'latency',
+          progress: 0,
+          overall: 0,
+          down: null,
+          up: null,
+          lat: null,
+          jitter: null,
+          status: 'Checking latency…',
+          sub: 'Contacting Cloudflare speed test endpoints…',
+          result: null,
+          error: null
+        };
+        renderSpeed();
+        try {
+          const res = await api.speedtest.start();
+          if (!alive) return;
+          speed.running = false;
+          speed.canceling = false;
+          if (res && res.ok) {
+            speed.phase = 'done';
+            speed.progress = 1;
+            speed.overall = 1;
+            speed.result = res;
+            speed.error = null;
+            speed.down = res.downMbps;
+            speed.up = res.upMbps;
+            speed.lat = res.latencyMs;
+            speed.jitter = res.jitterMs;
+            speed.status = `Complete — ${fmtMbps(res.downMbps)} Mbps down, ${fmtMbps(res.upMbps)} Mbps up.`;
+            const secs = Number.isFinite(Number(res.durationMs)) ? ` in ${(Number(res.durationMs) / 1000).toFixed(1)} s` : '';
+            speed.sub = `${res.server || 'Cloudflare'} · ${fmtBytes(res.downBytes || 0, 1)} downloaded · ${fmtBytes(res.upBytes || 0, 1)} uploaded${secs}`;
+            ctx.toast(`Speed test complete — ${fmtMbps(res.downMbps)} Mbps down, ${fmtMbps(res.upMbps)} Mbps up`, 'ok');
+          } else if (res && res.canceled) {
+            speed.phase = 'canceled';
+            speed.result = null;
+            speed.error = null;
+            speed.status = 'Test canceled.';
+            speed.sub = 'No result — start again whenever you like.';
+            ctx.toast('Speed test canceled', 'info');
+          } else {
+            const msg = (res && res.error) || 'The speed test could not complete.';
+            speed.phase = 'error';
+            speed.result = null;
+            speed.error = msg;
+            speed.status = 'Test failed.';
+            speed.sub = msg;
+            ctx.toast(`Speed test failed: ${msg}`, 'err');
+          }
+        } catch (err) {
+          if (!alive) return;
+          const msg = String((err && err.message) || err);
+          speed.running = false;
+          speed.canceling = false;
+          speed.phase = 'error';
+          speed.result = null;
+          speed.error = msg;
+          speed.status = 'Test failed.';
+          speed.sub = msg;
+          ctx.toast(`Speed test failed: ${msg}`, 'err');
+        }
+        renderSpeed();
+      }
+
+      async function cancelSpeedTest() {
+        if (!speed.running || speed.canceling) return;
+        if (!api.speedtest || typeof api.speedtest.cancel !== 'function') return;
+        speed.canceling = true;
+        speed.status = 'Canceling…';
+        renderSpeed();
+        try {
+          await api.speedtest.cancel();
+        } catch (err) {
+          if (!alive) return;
+          speed.canceling = false;
+          ctx.toast(`Could not cancel the speed test: ${String((err && err.message) || err)}`, 'err');
+          renderSpeed();
+        }
+      }
+
+      function toggleSpeedTest() {
+        if (speed.running) cancelSpeedTest();
+        else startSpeedTest();
+      }
 
       /* ---------------- adapters ---------------- */
 
@@ -429,24 +738,36 @@
         ]);
       }
 
-      const onSearch = (event) => {
+      function onSearch(event) {
         connFilter.query = event.target.value || '';
         renderConnections();
-      };
-      const onProto = (event) => {
+      }
+      function onProto(event) {
         connFilter.proto = event.target.value || 'all';
         renderConnections();
-      };
+      }
+      function onVisibility() {
+        if (!alive || !visible) return;
+        if (!document.hidden) loadNet();
+      }
       $('#nw-search').addEventListener('input', onSearch);
       $('#nw-proto').addEventListener('change', onProto);
+      document.addEventListener('visibilitychange', onVisibility);
+      if (api.speedtest && typeof api.speedtest.onProgress === 'function') {
+        unsubSpeed = api.speedtest.onProgress(onSpeedProgress);
+      }
+      renderSpeed();
 
       return {
         live,
         show() {
           visible = true;
-          if (!net && !loading) loadNet();
-          else if (!loading) loadNet();
-          if (!timer) timer = setInterval(() => { if (visible) loadNet(); }, 5000);
+          if (!loading && !document.hidden) loadNet();
+          if (!timer) {
+            timer = setInterval(() => {
+              if (visible && !document.hidden) loadNet();
+            }, 5000);
+          }
         },
         hide() {
           visible = false;
@@ -455,6 +776,12 @@
         destroy() {
           alive = false;
           if (timer) clearInterval(timer);
+          timer = null;
+          if (typeof unsubSpeed === 'function') {
+            try { unsubSpeed(); } catch (_) { /* ignore */ }
+          }
+          unsubSpeed = null;
+          document.removeEventListener('visibilitychange', onVisibility);
           R.destroyCharts(root);
           root.innerHTML = '';
         }

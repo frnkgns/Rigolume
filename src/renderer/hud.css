@@ -207,3 +207,12 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Low-spec PCs: keep the HUD readable but drop the glow animation and
+   compositor-heavy extras so it stays cheap while gaming or working. */
+html.low-spec .logo { animation: none; }
+html.low-spec .bar { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+html.low-spec .bar::before { display: none; }
+html.low-spec .m-v { text-shadow: none; }
+html.low-spec .hud-btn { transition: none; }
+html.low-spec .brand::after { transition: none; }
